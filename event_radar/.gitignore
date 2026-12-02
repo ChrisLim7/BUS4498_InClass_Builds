@@ -6,3 +6,6 @@
 *.pem
 supabase/.temp/
 supabase/.branches/
+
+# Mac folder settings files.
+.DS_Store
