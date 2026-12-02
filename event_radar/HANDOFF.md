@@ -1,6 +1,6 @@
 # Handoff notes: Club Event Radar
 
-For my Team Build teammate. Read this and `AGENTS.md` before you change anything.
+For my Team Build teammate, Theo (@TheoSainteA). Read this and `AGENTS.md` before you change anything.
 
 ## 1. What works now
 
@@ -9,6 +9,7 @@ For my Team Build teammate. Read this and `AGENTS.md` before you change anything
 - The list shows published events only, soonest first.
 - Flyer photos (JPG or PNG, up to 5 MB) are read by the AI and saved in Supabase Storage. A post with a photo always waits for a moderator.
 - A moderator can sign in, see waiting posts with the reason and the original text, and approve or reject them. New sign-ups are turned off.
+- Week 10: posts also arrive from our GroupMe group (the `read-channel` reader runs every minute). Before deciding, the agent reads the club list (`clubs` table), the club's upcoming posts (an update replaces the old card), and the lessons moderators wrote (`lessons` table).
 
 ## 2. Where things live
 
@@ -23,6 +24,7 @@ For my Team Build teammate. Read this and `AGENTS.md` before you change anything
 ## 3. Secrets
 
 - `ANTHROPIC_API_KEY` is set in Supabase → Edge Functions → Secrets. Only the agent can use it.
+- `GROUPME_TOKEN`, `GROUPME_GROUP_ID`, and `GROUPME_BOT_ID` are set there too, for the GroupMe reader.
 - You don't need its value, and it never goes in GitHub, the website, or a chat.
 - The secret key (`sb_secret_...`) and the database password never go in any file either.
 
@@ -38,7 +40,7 @@ More test posts and expected results are in `test/sample-announcements.md`.
 
 ## 5. What's next
 
-- Your task: add a "Free food only" filter button above the event list (`index.html`, `app.js`, `style.css` only; `style.css` already has the `filters` and `chip` classes). Don't touch Supabase.
+- Your task: the Week 10 look already has a "🍕 Free food" chip in the filters above the board. Make it the **"Free food only"** button: label it "🍕 Free food only", and make a second click turn it off and show every event again (`index.html` and `app.js` only; keep every class name and id). Don't touch Supabase.
 - Ideas: archive past events every night with a scheduled job (optional stage in `AGENTS.md`), and let moderators edit a card before approving it.
 - Free Supabase projects pause after about a week without activity. Open Supabase and click **Restore project** if it pauses.
 
