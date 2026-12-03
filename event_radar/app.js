@@ -176,8 +176,9 @@
   $("refreshBtn").addEventListener("click", function () { loadBoard(false); });
   qa("#filters .chip").forEach(function (b) {
     b.addEventListener("click", function () {
-      filter = b.getAttribute("data-filter");
-      qa("#filters .chip").forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); });
+      var nextFilter = b.getAttribute("data-filter");
+      filter = filter === nextFilter && nextFilter === "food" ? "all" : nextFilter;
+      qa("#filters .chip").forEach(function (o) { o.setAttribute("aria-pressed", String(o.getAttribute("data-filter") === filter)); });
       renderBoard();
     });
   });
