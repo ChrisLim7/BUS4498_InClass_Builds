@@ -3,6 +3,10 @@
     "supabase": {
       "type": "http",
       "url": "https://mcp.supabase.com/mcp?project_ref=icjciganfqfobrzentot&features=database,functions,development,debugging,docs"
+    },
+    "supabase-tripsplit": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp?project_ref=jgcugrxstdyajxywyybt&features=database,functions,development,debugging,docs"
     }
   }
 }
