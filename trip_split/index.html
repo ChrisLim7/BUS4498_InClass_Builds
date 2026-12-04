@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TripSplit · Seoul trip</title>
+<meta name="description" content="TripSplit reads your group chat's 'I paid for…' messages, converts currencies at the real rate, and keeps the trip ledger. The organizer approves every settle-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20261204b">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap bar">
+    <a class="brand" href="./" aria-label="TripSplit home">
+      <span class="mark" aria-hidden="true"><span></span><span></span></span>
+      <span class="word">TripSplit</span>
+    </a>
+    <span class="trip-chip"><span class="dot" aria-hidden="true"></span>Seoul trip · Nov 2026</span>
+    <nav class="actions">
+      <button class="ghost small" id="openOrganizer" type="button">Organizer</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <p class="kicker">Group trip expenses, handled by an agent</p>
+      <h1>Who paid for what, <em>sorted.</em></h1>
+      <p class="lede">Drop the same messy messages you'd send the group chat. TripSplit works out who paid and who's in, converts the currency at that day's real rate, and keeps the trip ledger. Nothing reaches the group until the organizer approves it.</p>
+    </div>
+    <ul class="stats" aria-label="Trip totals">
+      <li><b id="statTotal">$0.00</b><span>shared so far</span></li>
+      <li><b id="statCount">0</b><span>expenses logged</span></li>
+      <li><b id="statHeld">0</b><span>waiting for organizer</span></li>
+    </ul>
+  </section>
+
+  <div class="grid">
+    <section class="card chat" aria-labelledby="chatTitle">
+      <header class="card-head">
+        <div>
+          <h2 id="chatTitle">Chat with TripSplit</h2>
+          <p class="muted small" id="sessionLabel">New chat</p>
+        </div>
+        <button class="ghost small" id="newChat" type="button" title="Start a new session. The trip ledger is kept.">New chat</button>
+      </header>
+
+      <div class="speaker" role="radiogroup" aria-label="You are">
+        <span class="label">You are</span>
+        <div class="people" id="speakerPicker"></div>
+      </div>
+
+      <div class="thread" id="thread" aria-live="polite">
+        <div class="empty-thread" id="emptyThread">
+          <p class="serif">Try one of these</p>
+          <button class="suggest" type="button" data-say="paid 48,000 won for korean bbq on Nov 20, split with everyone">paid 48,000 won for korean bbq on Nov 20, split with everyone</button>
+          <button class="suggest" type="button" data-say="what do I owe so far?">what do I owe so far?</button>
+          <button class="suggest" type="button" data-say="settle up">settle up</button>
+        </div>
+      </div>
+
+      <form class="composer" id="composer">
+        <label for="message" class="sr-only">Message</label>
+        <textarea id="message" rows="2" maxlength="600" placeholder="e.g. I paid ₩23,500 for the taxi on Nov 21, me, Alex and Jae" required></textarea>
+        <div class="composer-row">
+          <div class="quick">
+            <button class="chip" type="button" data-say="what do I owe so far?">My balance</button>
+            <button class="chip" type="button" data-say="settle up">Settle up</button>
+          </div>
+          <button type="submit" id="send">Send</button>
+        </div>
+      </form>
+    </section>
+
+    <div class="side">
+      <section class="card" aria-labelledby="balTitle">
+        <header class="card-head">
+          <h2 id="balTitle">Balances</h2>
+          <span class="muted small">USD · logged expenses only</span>
+        </header>
+        <ul class="balances" id="balances"></ul>
+      </section>
+
+      <section class="card" aria-labelledby="settleTitle">
+        <header class="card-head">
+          <h2 id="settleTitle">Settle-up</h2>
+          <span class="pill" id="settleStatus">Not drafted</span>
+        </header>
+        <div id="settleBody" class="settle-body">
+          <p class="muted">Send “settle up” in the chat. The draft waits for the organizer; only an approved settle-up is posted to the group's Discord.</p>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="ledgerTitle">
+        <header class="card-head">
+          <h2 id="ledgerTitle">Trip ledger</h2>
+          <button class="ghost small" id="refresh" type="button">Refresh</button>
+        </header>
+        <ol class="ledger" id="ledger"></ol>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="wrap foot">
+  <p>TripSplit · BUS 4498 team build, Fall 2026, Cal Poly. Every person and expense in the demo trip is made up. Exchange rates: <a href="https://frankfurter.dev" rel="noopener" target="_blank">Frankfurter</a> (European Central Bank reference rates).</p>
+</footer>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-labelledby="drawerTitle">
+  <div class="panel">
+    <header class="panel-head">
+      <h2 id="drawerTitle">Organizer</h2>
+      <button class="close" type="button" id="closeDrawer" aria-label="Close">×</button>
+    </header>
+
+    <form id="signIn" class="sign-in">
+      <p class="muted">Only the organizer can approve held expenses and post a settle-up to Discord.</p>
+      <label>Email<input type="email" id="email" autocomplete="username" required></label>
+      <label>Password<input type="password" id="password" autocomplete="current-password" required></label>
+      <button type="submit">Sign in</button>
+      <p class="error" id="signInError" hidden></p>
+    </form>
+
+    <div id="orgArea" hidden>
+      <p class="who"><span id="whoEmail"></span><button class="ghost small" id="signOut" type="button">Sign out</button></p>
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="review" aria-selected="true">Waiting for review <span class="count" id="reviewCount">0</span></button>
+        <button class="tab" role="tab" data-tab="runs" aria-selected="false">Agent runs</button>
+        <button class="tab" role="tab" data-tab="tools" aria-selected="false">Tools</button>
+      </div>
+      <section class="tabpanel" data-panel="review">
+        <div id="reviewList"></div>
+      </section>
+      <section class="tabpanel" data-panel="runs" hidden>
+        <p class="muted small">Every agent call: model, seconds, tokens, and cost at list price (Haiku 5.5 $0.10 / $0.50, Sonnet 5.5 $2 / $10 per million input / output tokens; cached prompt tokens cost $0.01 / $0.10 per million to read).</p>
+        <div id="runSummary" class="run-summary"></div>
+        <div class="table-wrap"><table class="runs"><thead><tr><th>Time</th><th>Model</th><th>Result</th><th>Sec</th><th>Tokens in / out</th><th>Cost</th></tr></thead><tbody id="runRows"></tbody></table></div>
+      </section>
+      <section class="tabpanel" data-panel="tools" hidden>
+        <p class="muted">Reset empties the demo trip (expenses, chats and settle-ups) so the test cases can start fresh. The group and the agent-run log are kept.</p>
+        <button class="danger" type="button" id="resetTrip">Reset the demo trip…</button>
+      </section>
+    </div>
+  </div>
+</aside>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+<script src="config.js?v=20261204b"></script>
+<script src="app.js?v=20261204b"></script>
+</body>
+</html>

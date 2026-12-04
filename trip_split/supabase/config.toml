@@ -1,0 +1,7 @@
+# The website calls both functions with the publishable key (not a JWT), so gateway JWT verification is off.
+# The review function checks the organizer's sign-in itself.
+[functions.agent]
+verify_jwt = false
+
+[functions.review]
+verify_jwt = false
