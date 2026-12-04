@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 <div class="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -144,6 +144,10 @@
             <button type="button" class="icon-btn" id="dice" aria-label="Pick a random code word" title="Random code word"><span data-icon="shuffle"></span></button>
           </div>
         </div>
+        <div class="full">
+          <label for="mustShow">Photo must show <span class="muted">(optional · the AI finds it in the photo by sight)</span></label>
+          <input id="mustShow" maxlength="80" placeholder="e.g. an empty water bottle" autocomplete="off">
+        </div>
         <div class="full summary" id="summary" aria-live="polite"></div>
         <div class="full row end"><button type="submit" id="createBtn">Create bet &amp; stake</button></div>
       </form>
@@ -222,6 +226,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

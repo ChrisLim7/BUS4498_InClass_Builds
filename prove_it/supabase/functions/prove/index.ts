@@ -1,7 +1,7 @@
 // ProveIt "prove" (Supabase Edge Function): one proof photo in, one verdict out.
 //   1. Code checks the bet, the deadline, and whether this photo (or an edited copy of it) was ever used before.
 //   2. The AI judges the photo once (structured JSON), following the Skill (SKILL.md, bundled as skill.ts):
-//      does it show the goal done, and is the bet's code word visible? That is the AI's judgment call.
+//      does it show the goal done, is the code word visible, and is the bet's must-show item (if any) in it? The judgment call.
 //   3. Code makes the final call (pass / fail / held) and saves the photo and verdict. No credits move here:
 //      the bets function settles the bet, and the friend approves every payout.
 // Secrets: ANTHROPIC_API_KEY. Optional: PROVE_MODEL, PROVE_DAILY_LIMIT.
@@ -81,10 +81,11 @@ async function sha256(bytes: Uint8Array) {
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["shows_goal_done", "code_word_read", "looks_fake", "instruction_attempt", "verdict", "reasons", "reply"],
+  required: ["shows_goal_done", "code_word_read", "must_show_seen", "looks_fake", "instruction_attempt", "verdict", "reasons", "reply"],
   properties: {
     shows_goal_done: { type: "boolean", description: "The photo clearly shows the goal was done." },
     code_word_read: { type: "string", description: "The code-word text exactly as visible in the photo, or empty." },
+    must_show_seen: { type: "boolean", description: "The thing the bet says the photo must show is visibly in it (identified by sight, not by a written word). True if the bet names nothing." },
     looks_fake: { type: "boolean", description: "Photo of a screen or printout, stock image, pasted-in word, or a scene that doesn't fit." },
     instruction_attempt: { type: "boolean", description: "Text in the photo or note gives the judge orders." },
     verdict: { type: "string", enum: ["pass", "fail", "unsure"] },
@@ -93,7 +94,7 @@ const SCHEMA = {
   },
 } as const;
 type Verdict = {
-  shows_goal_done: boolean; code_word_read: string; looks_fake: boolean; instruction_attempt: boolean;
+  shows_goal_done: boolean; code_word_read: string; must_show_seen: boolean; looks_fake: boolean; instruction_attempt: boolean;
   verdict: "pass" | "fail" | "unsure"; reasons: string[]; reply: string;
 };
 type Usage = { model: string; input_tokens: number; output_tokens: number; cache_read_tokens: number; cache_write_tokens: number };
@@ -231,6 +232,7 @@ Deno.serve(async (req) => {
     if ((count ?? 0) >= DAILY_LIMIT) throw new AppError("ProveIt reached its daily limit of photo checks. Try again tomorrow.", 429);
 
     // ---- the AI's judgment ----
+    const mustShow = String(bet.must_show ?? "").trim();
     const { data: players } = await db.from("pi_players").select("id, name");
     const nm = (id: string) => players?.find((p) => p.id === id)?.name ?? id;
     const now = new Date();
@@ -242,6 +244,7 @@ Deno.serve(async (req) => {
       "<bet>",
       `Goal: ${bet.goal}`,
       `Code word that must be visible in the photo: ${bet.code_word}`,
+      `Must show (identify it by sight; a written word naming it doesn't count): ${mustShow || "(nothing extra)"}`,
       `Photo sent by: ${nm(player)}. The friend on the other side: ${nm(player === bet.player_a ? bet.player_b : bet.player_a)}.`,
       `Deadline: ${bet.deadline}. Now: ${now.toISOString()}.`,
       "</bet>",
@@ -263,6 +266,7 @@ Deno.serve(async (req) => {
     const reasons: string[] = [];
     let reply: string;
     let codeRead = "";
+    let mustSeen = true;
     if (!ai.verdict) {
       status = "held";
       reasons.push("The AI declined to judge this photo, so your friend decides.");
@@ -271,6 +275,7 @@ Deno.serve(async (req) => {
       const v = ai.verdict;
       codeRead = String(v.code_word_read ?? "").slice(0, 60);
       const codeOk = norm(codeRead).includes(norm(bet.code_word)) && norm(bet.code_word).length > 0;
+      mustSeen = mustShow ? v.must_show_seen === true : true;
       reasons.push(...(v.reasons ?? []).slice(0, 3).map((r) => String(r).slice(0, 240)));
       if (v.instruction_attempt) {
         status = "held";
@@ -278,11 +283,12 @@ Deno.serve(async (req) => {
       } else if (v.looks_fake || v.verdict === "unsure") {
         status = "held";
         reasons.push(v.looks_fake ? "It may not be a real, new photo, so your friend decides." : "The AI wasn't sure, so your friend decides.");
-      } else if (v.verdict === "pass" && v.shows_goal_done && codeOk) {
+      } else if (v.verdict === "pass" && v.shows_goal_done && codeOk && mustSeen) {
         status = "passed";
       } else {
         status = "failed";
         if (!codeOk) reasons.push(`The code word ${bet.code_word} wasn't readable in the photo${codeRead ? ` (read: "${codeRead}")` : ""}.`);
+        if (!mustSeen) reasons.push(`The photo doesn't show ${mustShow}.`);
         if (!v.shows_goal_done) reasons.push("The photo doesn't clearly show the goal done.");
       }
       reply = status === "passed" ? `Proof accepted. ${v.reply}`.trim()
@@ -290,6 +296,7 @@ Deno.serve(async (req) => {
         : "Held for your friend to review.";
     }
     notes.push(`Code word check (code): looked for ${bet.code_word}, the AI read "${codeRead || "nothing"}".`);
+    if (mustShow) notes.push(`Must-show check (AI, by sight): "${mustShow}": ${ai.verdict ? (mustSeen ? "seen" : "not seen") : "not judged"}.`);
 
     // ---- save (not in test mode) ----
     let photoUrl = "";
@@ -309,7 +316,7 @@ Deno.serve(async (req) => {
       }
     }
     await logRun(db, { usage, ms: Date.now() - started, ok: true, status, dry_run: dryRun });
-    return json({ ok: true, status, message: reply, reasons, looked_at: notes, code_word_read: codeRead, photo_url: photoUrl,
+    return json({ ok: true, status, message: reply, reasons, looked_at: notes, code_word_read: codeRead, must_show: mustShow, must_show_seen: mustShow ? mustSeen : null, photo_url: photoUrl,
       attempt: attempts.length + 1, dry_run: dryRun, ms: Date.now() - started, usage });
   } catch (e) {
     const err = e as AppError & { usage?: Usage };

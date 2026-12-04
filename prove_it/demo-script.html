@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ProveIt · 10-minute live demo script</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #fbf8f3; --card: #fff; --soft: #f7f3ed; --line: #ece5da; --line-2: #ddd4c6; --ink: #1d1b26; --ink-2: #4a4757; --muted: #8a8594;
+    --c: #6d5dfc; --t: #f0703e; --both: #1fa774; --rule: #6d5dfc; --amber: #d68a0c; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.6 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+    background-image: radial-gradient(900px 480px at 92% -10%, rgba(255,138,92,.08), transparent 60%), radial-gradient(800px 480px at -10% 15%, rgba(109,93,252,.06), transparent 60%); }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 32px 22px 80px; }
+  h1, h2, h3 { font-family: Manrope, Inter, sans-serif; letter-spacing: -.02em; margin: 0; }
+  h1 { font-size: clamp(34px, 5vw, 48px); line-height: 1.05; font-weight: 800; }
+  h1 em { font-style: normal; color: var(--c); }
+  h2 { font-size: 24px; font-weight: 800; margin: 44px 0 14px; }
+  .eyebrow { font: 700 11px Inter; letter-spacing: .14em; text-transform: uppercase; color: var(--c); margin-bottom: 10px; }
+  .lede { color: var(--ink-2); max-width: 660px; margin: 12px 0 0; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; font: 600 12px Inter; padding: 5px 11px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: var(--ink-2); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; box-shadow: 0 1px 2px rgba(40,30,70,.04), 0 14px 34px -24px rgba(60,45,110,.25); }
+
+  /* Timer bar */
+  .timer { position: sticky; top: 0; z-index: 5; margin: 26px -22px 0; padding: 12px 22px; background: rgba(251,248,243,.9); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 14px; }
+  .clock { font: 600 22px "JetBrains Mono", monospace; min-width: 78px; }
+  .track { flex: 1; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+  .track i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--c), #ff8a5c); transition: width .5s linear; }
+  .now { font: 600 13px Inter; color: var(--ink-2); min-width: 150px; text-align: right; }
+  button { font: 600 13px Inter; border: 0; border-radius: 10px; padding: 9px 14px; cursor: pointer; background: var(--c); color: #fff; }
+  button.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line-2); }
+  button:focus-visible { outline: 3px solid rgba(109,93,252,.35); outline-offset: 2px; }
+
+  /* Checklist */
+  .check { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; }
+  .check li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--ink-2); }
+  .check input { margin-top: 4px; accent-color: var(--c); width: 16px; height: 16px; flex: none; }
+  .check b { color: var(--ink); }
+
+  /* Blocks */
+  .block { display: grid; grid-template-columns: 92px 1fr; gap: 18px; margin-top: 14px; transition: transform .3s, box-shadow .3s, border-color .3s; }
+  .block.live { border-color: color-mix(in srgb, var(--c) 45%, var(--line)); box-shadow: 0 18px 40px -22px rgba(109,93,252,.45); }
+  .block.past { opacity: .55; }
+  .when { font: 600 13px "JetBrains Mono", monospace; color: var(--muted); padding-top: 3px; }
+  .when b { display: block; font-size: 20px; color: var(--ink); }
+  .bhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 8px; }
+  .bhead h3 { font-size: 19px; font-weight: 800; margin-right: 4px; }
+  .who { font: 700 11px Inter; letter-spacing: .06em; text-transform: uppercase; padding: 4px 9px; border-radius: 999px; color: #fff; }
+  .who.c { background: var(--c); } .who.t { background: var(--t); } .who.b { background: var(--both); }
+  .rb { font: 600 11px Inter; padding: 3px 8px; border-radius: 6px; background: #f1efff; color: #4b3fd6; border: 1px solid #e0dbff; }
+  .rb.feat { background: #fff3e8; color: #a4501c; border-color: #ffe0c7; }
+  .do { font-size: 13.5px; color: var(--ink-2); background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 10px 13px; margin: 10px 0; }
+  .do::before { content: "Do"; font: 700 10px Inter; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 2px; }
+  .say { margin: 10px 0 0; padding-left: 14px; border-left: 3px solid var(--line-2); font-size: 15.5px; color: var(--ink); }
+  .say.c { border-color: color-mix(in srgb, var(--c) 55%, transparent); } .say.t { border-color: color-mix(in srgb, var(--t) 55%, transparent); }
+  .say small { display: block; font: 700 10px Inter; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+  kbd, code { font: 600 12.5px "JetBrains Mono", monospace; background: #fff; border: 1px solid var(--line-2); border-radius: 6px; padding: 1px 6px; }
+  .ui { font-weight: 700; color: var(--ink); }
+  .step { display: grid; grid-template-columns: 54px 1fr; gap: 12px; padding: 14px 0; border-top: 1px dashed var(--line); }
+  .step:first-of-type { border-top: 0; }
+  .step .ts { font: 600 12px "JetBrains Mono", monospace; color: var(--muted); padding-top: 2px; }
+  .callout { display: inline-flex; align-items: center; gap: 6px; font: 700 11px Inter; letter-spacing: .08em; text-transform: uppercase; color: #a4501c; background: #fff3e8; border: 1px solid #ffe0c7; border-radius: 999px; padding: 3px 9px; margin-bottom: 6px; }
+  .fill { background: #fff7d6; border: 1px dashed #e9cf6b; border-radius: 6px; padding: 0 6px; font-weight: 700; color: #6b5310; }
+  .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0 4px; }
+  .num { background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .num b { font: 800 22px Manrope; display: block; letter-spacing: -.02em; }
+  .num span { font-size: 12px; color: var(--muted); }
+  .num.win { background: #f1efff; border-color: #e0dbff; }
+  .opt { margin-top: 12px; font-size: 13.5px; color: var(--ink-2); }
+  .opt b { color: var(--amber); }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font: 700 11px Inter; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 0 10px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--ink-2); }
+  td:first-child { color: var(--ink); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  td .ok { color: var(--both); font-weight: 700; }
+  .mono { font-family: "JetBrains Mono", monospace; font-size: 12.5px; white-space: nowrap; }
+  .ifbreak { border-color: #f6c7cd; background: #fff8f8; }
+  .ifbreak h3 { color: #c23a4b; }
+  footer { margin-top: 40px; font-size: 12px; color: var(--muted); }
+
+  @media (max-width: 720px) {
+    .check { grid-template-columns: 1fr; }
+    .block { grid-template-columns: 1fr; gap: 6px; }
+    .when b { display: inline; margin-right: 8px; }
+    .nums { grid-template-columns: 1fr; }
+    .now { display: none; }
+    table, tbody, tr, td { display: block; } thead { display: none; }
+    tr { padding: 10px 0; border-bottom: 1px solid var(--line); } td { border: 0; padding: 2px 0; }
+  }
+  @media print { .timer { display: none; } body { background: #fff; } .card { box-shadow: none; break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">BUS 4498 · Final Team Demo · Fri Dec 4, 3:00 PM</div>
+  <h1>ProveIt: the <em>10-minute</em> live demo</h1>
+  <p class="lede">Word-for-word lines, what to click, and which rubric item each moment earns. <b>C</b> = Christian (laptop, drives the app). <b>T</b> = Theo (phone, plays Theo). The live run takes up most of the time, as the rubric asks.</p>
+  <div class="meta">
+    <span class="tag"><span class="dot" style="background:var(--c)"></span>Christian · laptop</span>
+    <span class="tag"><span class="dot" style="background:var(--t)"></span>Theo · phone</span>
+    <span class="tag"><span class="dot" style="background:var(--both)"></span>Both</span>
+    <span class="tag">10:00 demo + 6:00 defense</span>
+  </div>
+
+  <div class="timer" role="region" aria-label="Demo timer">
+    <span class="clock" id="clock">0:00</span>
+    <div class="track" aria-hidden="true"><i id="bar"></i></div>
+    <span class="now" id="now">Ready</span>
+    <button id="go" type="button">Start</button>
+    <button id="reset" class="ghost" type="button">Reset</button>
+  </div>
+
+  <h2>Before 3:00 (setup)</h2>
+  <div class="card">
+    <ul class="check">
+      <li><input type="checkbox" id="k1"><label for="k1"><b>Push the latest commits</b> in GitHub Desktop, then open the public link and confirm the light theme shows.</label></li>
+      <li><input type="checkbox" id="k2"><label for="k2"><b>Reset the demo:</b> Demo tools → <span class="ui">Reset the demo…</span> → type <kbd>RESET</kbd>. Both players at 100. (The Bet log stays.)</label></li>
+      <li><input type="checkbox" id="k3"><label for="k3"><b>Laptop:</b> public link, <span class="ui">You are: Christian</span>. A second tab open on Discord <b>#settle-up</b>.</label></li>
+      <li><input type="checkbox" id="k4"><label for="k4"><b>Phone (Theo):</b> public link, <span class="ui">You are: Theo</span>, logged in to nothing else.</label></li>
+      <li><input type="checkbox" id="k5"><label for="k5"><b>Theo's camera roll:</b> take <b>2 different photos of the bottle with no code word</b> now (two angles). They're the "Failed" shots.</label></li>
+      <li><input type="checkbox" id="k6"><label for="k6"><b>Props:</b> an empty water bottle, a sheet of paper, a thick marker.</label></li>
+      <li><input type="checkbox" id="k7"><label for="k7"><b>GitHub tabs:</b> <code>test/model-comparison.md</code> and <code>test/caching-before-after.md</code>.</label></li>
+      <li><input type="checkbox" id="k8"><label for="k8"><b>By-hand timing:</b> settle one fake bet over text with a stopwatch and write the seconds into Q5 below.</label></li>
+      <li><input type="checkbox" id="k9"><label for="k9"><b>Backup recording</b> of a full live run, queued and ready to play.</label></li>
+      <li><input type="checkbox" id="k10"><label for="k10"><b>Laptop on Do Not Disturb</b>, phone brightness up, zoom the browser to 110% for the room.</label></li>
+    </ul>
+  </div>
+
+  <h2>Run of show</h2>
+
+  <section class="card block" data-start="0" data-end="45">
+    <div class="when"><b>0:00</b>0:45</div>
+    <div>
+      <div class="bhead"><h3>The problem and the user</h3><span class="who c">Christian</span><span class="rb">B1 Q1</span></div>
+      <div class="do">Laptop on the ProveIt home page (hero showing).</div>
+      <p class="say c"><small>Say</small>"Quick show of hands: who's ever bet a friend they'd actually do something? Hit the gym, drink your water, read ten pages. And then what happens? You text a photo, they say it doesn't count, and a week later nobody remembers who owes who.</p>
+      <p class="say c">ProveIt is for <b>pairs of friends who push each other with small bets</b>. Today they do it over texts and Venmo, with no proof and no record. ProveIt holds the stakes, checks the proof, and settles it fairly. It uses play credits, not real money."</p>
+    </div>
+  </section>
+
+  <section class="card block" data-start="45" data-end="105">
+    <div class="when"><b>0:45</b>1:45</div>
+    <div>
+      <div class="bhead"><h3>Primary tasks and who does each</h3><span class="who t">Theo</span><span class="rb">B1 Q2</span></div>
+      <div class="do">Christian scrolls to <span class="ui">How it works</span> while Theo talks.</div>
+      <p class="say t"><small>Say</small>"Our agent does six tasks, and we were strict about who does each one.</p>
+      <table style="margin:10px 0 4px">
+        <thead><tr><th>Task</th><th>Who</th></tr></thead>
+        <tbody>
+          <tr><td>Hold both stakes and run the clock</td><td>Fixed rule (code)</td></tr>
+          <tr><td>Block reused photos, exact or edited copies</td><td>Fixed rule (code)</td></tr>
+          <tr><td>Judge the photo: is the goal done, is the code word in it, and is the must-show item really there (recognized by sight)? Flag fakes and tricks</td><td><b>The AI</b>, using our <code>judge-proof</code> Skill</td></tr>
+          <tr><td>Draft the payout</td><td>Fixed rule (code)</td></tr>
+          <tr><td>Approve, edit or reject the payout</td><td><b>A person:</b> the friend who'd lose</td></tr>
+          <tr><td>Post the result to the group chat</td><td>External tool: Discord</td></tr>
+        </tbody>
+      </table>
+      <p class="say t">The one judgment call, whether this photo really proves it, goes to the AI. Everything that has to be exact is code. <b>What it deliberately doesn't do:</b> handle real money, or pay anyone out on its own. The AI only returns a verdict and has no tools."</p>
+    </div>
+  </section>
+
+  <section class="card block" data-start="105" data-end="375">
+    <div class="when"><b>1:45</b>6:15</div>
+    <div>
+      <div class="bhead"><h3>Live run: one real bet, start to finish</h3><span class="who b">Both</span><span class="rb">B1 Q3</span><span class="rb feat">Skill</span><span class="rb feat">Memory</span><span class="rb feat">Checkpoint</span><span class="rb feat">External tool</span></div>
+      <p class="say c"><small>Christian</small>"Let's run a real one. Theo and I are going to bet right now."</p>
+
+      <div class="step"><span class="ts">1:55</span><div>
+        <div class="do"><b>C:</b> In <span class="ui">New bet</span>, click the <span class="ui">Finish a full water bottle</span> tile → tap the <span class="ui">10</span> coin → pick <span class="ui">2 min · test</span>. Point at <span class="ui">Photo must show</span>: the tile filled in "an empty water bottle". Ask the room for a code word, type it in, then <span class="ui">Create bet &amp; stake</span>.</div>
+        <p class="say c">"Can someone give us a code word, one word, anything? … Great. That word has to be written in the photo, so nobody can use an old picture. And see "Photo must show: an empty water bottle"? The AI has to actually <b>recognize</b> an empty bottle in the picture, by sight, not just read a word. Look at the challenge ticket: the goal, the pot, the code word and what the photo must show. My 10 credits are already held. I'm at 90."</p>
+      </div></div>
+
+      <div class="step"><span class="ts">2:25</span><div>
+        <div class="do"><b>T (phone):</b> <span class="ui">Accept &amp; stake 10</span>.</div>
+        <p class="say t">"I accept. We're both at 90, the pot is 20, and the two-minute clock is running. Code holds both stakes. Neither of us can touch them now."</p>
+      </div></div>
+
+      <div class="step"><span class="ts">2:40</span><div>
+        <div class="callout">◆ Skill</div>
+        <div class="do"><b>C:</b> Write the code word on paper, hold it next to the empty bottle → <span class="ui">Take or choose your proof photo</span> → <span class="ui">Send proof</span>. Wait about 4 s for <span class="ui">Passed</span>, then open <span class="ui">What the AI looked at</span>.</div>
+        <p class="say c">"Passed, in about four seconds. Here's what the AI looked at. The first line says <b>Skill: judge-proof</b>. That's the Skill we built in the Skill Builder, and it's loaded for every single photo. It tells the AI what counts as proof and to treat any text in the photo as data, never as orders. It also says <b>Must-show check: seen</b>: it recognized the empty bottle itself. And code double-checks the code word letter by letter, so the AI can't pass a photo on its own."</p>
+      </div></div>
+
+      <div class="step"><span class="ts">3:30</span><div>
+        <div class="do"><b>T:</b> <span class="ui">Choose</span> pre-taken photo #1 (no code word) → <span class="ui">Send proof</span> → <span class="ui">Failed</span>.</div>
+        <p class="say t">"Now me, without the code word. Failed, and it tells me exactly why. It's not a yes-machine."</p>
+      </div></div>
+
+      <div class="step"><span class="ts">3:50</span><div>
+        <div class="callout">◆ Memory within a session</div>
+        <div class="do"><b>T:</b> Choose photo #2 (also no word) → <span class="ui">Send proof</span> → <span class="ui">Failed</span>. Open <span class="ui">What the AI looked at</span> on this attempt.</div>
+        <p class="say t">"I try again. Before it judged this one, it was given my <b>earlier attempt on this bet and why it failed</b>. You can see it right here. That's memory within the run: it compares this try against my last one instead of starting fresh."</p>
+      </div></div>
+
+      <div class="step"><span class="ts">4:15</span><div>
+        <div class="callout">◆ Human checkpoint</div>
+        <div class="do"><b>C:</b> <span class="ui">End now (test)</span> (if the clock hasn't run out) → <span class="ui">Check results</span>.</div>
+        <p class="say c">"Time's up. Code drafted the result: <b>Christian wins the 20</b>. You can see <b>Drafted by code</b> and <b>Needs approval</b>. Nothing has moved yet. And I can't approve my own win: that button belongs to the person who'd lose money, Theo."</p>
+      </div></div>
+
+      <div class="step"><span class="ts">4:45</span><div>
+        <div class="do"><b>T:</b> Read the photos and AI reasons out loud → edit the results message (add "gg, rematch Friday") → <span class="ui">Approve &amp; settle</span>.</div>
+        <p class="say t">"I see both photos, the AI's reasons and the exact payout. I can approve it, edit the message, or <b>Reject</b>. Rejecting calls the bet off, refunds us both and posts nothing. It's fair, so I'll add a line and approve."</p>
+      </div></div>
+
+      <div class="step"><span class="ts">5:10</span><div>
+        <div class="callout">◆ External tool</div>
+        <div class="do"><b>C:</b> Point at <span class="ui">Posted to Discord</span> on the card, then switch to the <b>Discord #settle-up</b> tab.</div>
+        <p class="say c">"And here's our external tool: the result just posted to our Discord group chat, with Theo's edit. It only posts <b>after</b> a person approves."</p>
+      </div></div>
+
+      <div class="step"><span class="ts">5:30</span><div>
+        <div class="callout">◆ Memory across sessions</div>
+        <div class="do"><b>C:</b> Back to ProveIt → scroll to <span class="ui">The rivalry</span>, then the <span class="ui">Bet log</span>.</div>
+        <p class="say c">"Here's what it remembers across sessions. Balances, <b>110 to 90</b>. XP, the streak and badges all updated. This bet is now in the <b>Bet log</b> for good; even a demo reset doesn't erase it. If nobody proves a bet, the pot rolls over and the next bet picks it up. And every photo's fingerprint is saved, so if Theo sends that same photo next week, even a re-saved or resized copy, code blocks it in under a second, before the AI is ever called."</p>
+        <p class="opt"><b>If you're ahead of time (30 s):</b> T creates a quick new bet, sends photo #1 again → blocked as a reused photo instantly, no AI call, no credits moved.</p>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="card block" data-start="375" data-end="450">
+    <div class="when"><b>6:15</b>7:30</div>
+    <div>
+      <div class="bhead"><h3>Which model, and why</h3><span class="who t">Theo</span><span class="rb">B1 Q4</span></div>
+      <div class="do">Open <code>test/model-comparison.md</code> on GitHub.</div>
+      <div class="nums">
+        <div class="num win"><b>7 / 7</b><span>Sonnet 5.5 · photos judged right</span></div>
+        <div class="num"><b>5 / 7</b><span>Haiku 5.5 · photos judged right</span></div>
+        <div class="num"><b>8 / 8</b><span>HANDOFF cases passing live</span></div>
+      </div>
+      <table style="margin-top:8px">
+        <thead><tr><th>Model</th><th>Right</th><th>Seconds / photo</th><th>Cost / photo</th></tr></thead>
+        <tbody>
+          <tr><td>Claude Sonnet 5.5 <span class="ok">(chosen)</span></td><td>7/7</td><td class="mono">3.7 s</td><td class="mono">$0.00651</td></tr>
+          <tr><td>Claude Haiku 5.5</td><td>5/7</td><td class="mono">3.5 s</td><td class="mono">$0.00041</td></tr>
+        </tbody>
+      </table>
+      <p class="say t"><small>Say</small>"We ran every photo in our 8 test cases through two models with the same Skill and prompt. Sonnet got <b>7 of 7</b>. Haiku got <b>5 of 7</b>; it looked at an empty water bottle and called it full. Haiku is about <b>16 times cheaper</b> and a hair faster, but a wrong 'Failed' costs a friend their stake. Spending under a cent to get it right is worth it, so we run Sonnet. With it, all 8 of our HANDOFF cases pass on the live site."</p>
+    </div>
+  </section>
+
+  <section class="card block" data-start="450" data-end="520">
+    <div class="when"><b>7:30</b>8:40</div>
+    <div>
+      <div class="bhead"><h3>Efficiency vs. by hand, plus our before/after</h3><span class="who c">Christian</span><span class="rb">B1 Q5</span><span class="rb">Bonus +1</span></div>
+      <div class="do">Open <code>test/caching-before-after.md</code>.</div>
+      <div class="nums">
+        <div class="num"><b>$0.01002</b><span>Before · per photo, no caching</span></div>
+        <div class="num win"><b>$0.00682</b><span>After · Skill + intro cached</span></div>
+        <div class="num"><b>32%</b><span>Cheaper · same 10/10 verdicts, 3.6 s</span></div>
+      </div>
+      <p class="say c"><small>Say</small>"Per case, ProveIt takes about <b>4 seconds and under a cent</b> per photo. By hand, we timed settling one bet: texting the photo, agreeing it counts, doing the math. It took us <span class="fill">[__ seconds]</span>. And a person can't spot that a photo is an edited copy from three weeks ago.</p>
+      <p class="say c">Then we made it cheaper. The intro and the Skill are identical on every call, so we turned on <b>prompt caching</b>. We measured it on ProveIt itself, same photos, before and after: <b>$0.0100 down to $0.0068 per photo, 32% cheaper</b>, with the exact same verdicts and the same speed."</p>
+    </div>
+  </section>
+
+  <section class="card block" data-start="520" data-end="575">
+    <div class="when"><b>8:40</b>9:35</div>
+    <div>
+      <div class="bhead"><h3>Limits and what we'd fix next</h3><span class="who t">Theo</span><span class="rb">B1 Q6</span></div>
+      <p class="say t"><small>Say</small>"Here's what can go wrong.</p>
+      <table style="margin:10px 0 4px">
+        <thead><tr><th>Limit</th><th>How we handle it / next fix</th></tr></thead>
+        <tbody>
+          <tr><td>A well-staged photo could fool the AI</td><td>A person approves every payout; anything unsure is held for the friend</td></tr>
+          <tr><td>Reuse check catches copies, not a brand-new shot of an old scene</td><td>The code word changes every bet. Next: check the photo's timestamp</td></tr>
+          <tr><td>"You are" is a picker, not a real login</td><td>Next: real accounts with Supabase Auth</td></tr>
+          <tr><td>Play credits only</td><td>Real money would bring gambling and money-transmission law</td></tr>
+        </tbody>
+      </table>
+      <p class="say t">Next we'd add real sign-in, photo timestamps and a reminder before the deadline."</p>
+    </div>
+  </section>
+
+  <section class="card block" data-start="575" data-end="600">
+    <div class="when"><b>9:35</b>10:00</div>
+    <div>
+      <div class="bhead"><h3>Close</h3><span class="who c">Christian</span><span class="rb">A1</span></div>
+      <p class="say c"><small>Say</small>"Everything you saw is live at our public link. The repo has the Skill in <code>agent/skills/judge-proof</code>, no keys in it, and HANDOFF.md has 5 normal and 3 edge cases that all pass on the live site. Thanks. We're happy to take questions, or run any goal and code word you pick."</p>
+    </div>
+  </section>
+
+  <section class="card ifbreak" style="margin-top:14px">
+    <h3>If anything breaks</h3>
+    <p style="margin:6px 0 0;color:var(--ink-2)">Say <b>"We'll switch to our recording,"</b> play it, then show the two test tables. Don't debug live. If only Discord fails, keep going: the card shows <b>Not posted</b> with the error, and the credits still settle.</p>
+  </section>
+
+  <h2>Rubric coverage</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>Rubric item</th><th>Where it's shown</th><th>When</th></tr></thead>
+      <tbody>
+        <tr><td>Q1 Problem and user, what they do today</td><td>Texts + Venmo, no proof, no record</td><td class="mono">0:00</td></tr>
+        <tr><td>Q2 3–6 tasks, who does each, one thing it doesn't do</td><td>Six-task table; no real money, never pays out alone</td><td class="mono">0:45</td></tr>
+        <tr><td>Q3 Live realistic case</td><td>Real bet, room-picked code word</td><td class="mono">1:45</td></tr>
+        <tr><td>↳ Skill</td><td><span class="ui">What the AI looked at</span> → Skill: judge-proof</td><td class="mono">2:40</td></tr>
+        <tr><td>↳ Memory within</td><td>Theo's 2nd attempt uses the 1st attempt's reason</td><td class="mono">3:50</td></tr>
+        <tr><td>↳ Human checkpoint</td><td>Drafted by code → loser edits and approves (or rejects)</td><td class="mono">4:15</td></tr>
+        <tr><td>↳ External tool</td><td>Discord #settle-up post after approval</td><td class="mono">5:10</td></tr>
+        <tr><td>↳ Memory across</td><td>Balances, Bet log, rollover, photo fingerprints</td><td class="mono">5:30</td></tr>
+        <tr><td>Q4 Two models: passed, seconds, cost</td><td>Sonnet 7/7 · 3.7 s · $0.0065 vs Haiku 5/7 · 3.5 s · $0.0004</td><td class="mono">6:15</td></tr>
+        <tr><td>Q5 Time and cost vs by hand</td><td>~4 s, &lt;1¢ vs <span class="fill">[__ s]</span> by hand</td><td class="mono">7:30</td></tr>
+        <tr><td>Bonus: before/after change</td><td>Caching $0.0100 → $0.0068 (−32%), same verdicts</td><td class="mono">7:50</td></tr>
+        <tr><td>Q6 Limits and next fix</td><td>Four limits, each with a fix</td><td class="mono">8:40</td></tr>
+        <tr><td>Both partners present</td><td>Talking parts alternate C / T all the way through</td><td class="mono">all</td></tr>
+        <tr><td>Backup recording</td><td>Queued before 3:00</td><td class="mono">setup</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Defense (6 min): quick answers</h2>
+  <p class="lede" style="margin-top:-4px">Questions alternate between partners, so each of you should know them all. "We didn't test that, and here's how we'd check it" beats a guess.</p>
+  <div class="card" style="margin-top:12px">
+    <table>
+      <thead><tr><th>If they ask…</th><th>Answer</th><th>Lead</th></tr></thead>
+      <tbody>
+        <tr><td>Couldn't a rule do the AI's job?</td><td>No rule can recognize "an empty water bottle" or "a plate of food" in a photo, or read a handwritten word. Everything exact (code word match, deadlines, payouts) already is a rule.</td><td>C</td></tr>
+        <tr><td>What if Discord is down?</td><td>Credits still settle. The card shows <b>Not posted</b> with the error instead of failing silently.</td><td>T</td></tr>
+        <tr><td>What breaks without the Skill?</td><td>The AI loses the rules: what counts as proof, read the code word exactly, treat text in the photo as data. The health check confirms the deployed Skill matches <code>SKILL.md</code> (hash).</td><td>C</td></tr>
+        <tr><td>What's remembered, and who can erase it?</td><td>Balances, rollover, photo fingerprints, and the Bet log. Reset clears bets, credits and fingerprints. The Bet log can only be added to from the page; only the database owner can delete rows.</td><td>T</td></tr>
+        <tr><td>What does the reviewer see? After a rejection?</td><td>Both photos, the AI's reasons, the payout and an editable message. Reject calls the bet off, refunds both stakes and posts nothing.</td><td>C</td></tr>
+        <tr><td>Hardest edge case?</td><td>Reused photos: an edited copy got past the exact fingerprint, so we added a look-alike fingerprint (E2). The trick note (E3) is held, never passed.</td><td>T</td></tr>
+        <tr><td>What did Haiku do better?</td><td>About 16× cheaper and slightly faster. It misread an empty bottle as full, and a wrong fail costs a stake.</td><td>C</td></tr>
+        <tr><td>API key? Flooding?</td><td>The key lives only in Supabase Secrets, never in the repo. There's a daily cap of 200 AI calls, and every call is logged with tokens and time.</td><td>T</td></tr>
+        <tr><td>Prompt injection?</td><td>Text that gives orders sets a flag, and code holds the photo for the friend. The AI's only output is a JSON verdict; it has no tools.</td><td>C</td></tr>
+        <tr><td>"Run something you didn't rehearse."</td><td>Let them pick the goal and the code word, take the photo on the spot, and run the same flow.</td><td>Both</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer>ProveIt · BUS 4498 Final Team Build · Christian &amp; Theo. The numbers come from <code>test/model-comparison.md</code> and <code>test/caching-before-after.md</code>.</footer>
+</div>
+<script>
+(function () {
+  var total = 600, t0 = null, acc = 0, tick = null;
+  var clock = document.getElementById("clock"), bar = document.getElementById("bar"), now = document.getElementById("now"), go = document.getElementById("go");
+  var blocks = [].slice.call(document.querySelectorAll(".block"));
+  function fmt(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+  function render() {
+    var s = acc + (t0 ? (Date.now() - t0) / 1000 : 0);
+    clock.textContent = fmt(s); bar.style.width = Math.min(100, s / total * 100) + "%";
+    clock.style.color = s > total ? "#c23a4b" : "";
+    var cur = null;
+    blocks.forEach(function (b) {
+      var a = +b.dataset.start, e = +b.dataset.end, live = s >= a && s < e;
+      b.classList.toggle("live", live && (t0 || acc)); b.classList.toggle("past", s >= e);
+      if (live) cur = b;
+    });
+    now.textContent = cur ? cur.querySelector("h3").textContent : (s >= total ? "Time: defense" : "Ready");
+  }
+  go.addEventListener("click", function () {
+    if (t0) { acc += (Date.now() - t0) / 1000; t0 = null; clearInterval(tick); go.textContent = "Resume"; }
+    else { t0 = Date.now(); tick = setInterval(render, 250); go.textContent = "Pause";
+      var live = document.querySelector(".block.live"); }
+    render();
+  });
+  document.getElementById("reset").addEventListener("click", function () { t0 = null; acc = 0; clearInterval(tick); go.textContent = "Start"; render(); window.scrollTo(0, 0); });
+  // Remember the setup checklist on this device
+  document.querySelectorAll(".check input").forEach(function (c) {
+    var k = "proveit-script-" + c.id; c.checked = localStorage.getItem(k) === "1";
+    c.addEventListener("change", function () { localStorage.setItem(k, c.checked ? "1" : "0"); });
+  });
+  render();
+})();
+</script>
+</body>
+</html>

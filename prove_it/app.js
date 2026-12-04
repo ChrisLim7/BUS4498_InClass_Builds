@@ -14,15 +14,17 @@
   };
   var WINDOWS = [[2, "2 min", "test"], [60, "1 hour"], [720, "12 hours"], [1440, "24 hours"], [2880, "48 hours"]];
   var GOALS = [
-    ["Finish a full water bottle", "droplet"], ["Eat a real meal today", "coffee"], ["Go for a walk outside", "sun"],
-    ["Read 10 pages", "book"], ["Hit the gym", "activity"], ["Make your bed", "moon"],
+    // [goal, glyph, what the photo must show (the AI identifies it by sight)]
+    ["Finish a full water bottle", "droplet", "an empty water bottle"], ["Eat a real meal today", "coffee", "a plate of food"],
+    ["Go for a walk outside", "sun", "an outdoor street, path or trail"], ["Read 10 pages", "book", "an open book"],
+    ["Hit the gym", "activity", "gym equipment"], ["Make your bed", "moon", "a neatly made bed"],
   ];
   var WORDS = ["MANGO", "TIGER", "COMET", "PANDA", "MAPLE", "ROCKET", "LEMON", "OTTER", "CEDAR", "BISON"];
   var state = { players: [], bets: [], proofs: [], ledger: [], log: [], logOk: true, logFilter: "all", tab: "active", windowMin: 1440, open: {}, pending: {}, busy: false };
 
   // ---------- Icons (inline SVG, stroke style) ----------
   var ICONS = {
-    check: ["M20 6 9 17l-5-5"], x: ["M18 6 6 18", "M6 6l12 12"], clock: ["c12,12,10", "M12 6v6l4 2"],
+    check: ["M20 6 9 17l-5-5"], eye: ["M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z", "c12,12,3"], x: ["M18 6 6 18", "M6 6l12 12"], clock: ["c12,12,10", "M12 6v6l4 2"],
     camera: ["M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z", "c12,13,4"],
     award: ["c12,8,7", "M8.21 13.89 7 23l5-3 5 3-1.21-9.12"], droplet: ["M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"],
     coffee: ["M18 8h1a4 4 0 0 1 0 8h-1", "M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z", "M6 1v3", "M10 1v3", "M14 1v3"],
@@ -321,7 +323,7 @@
       builderReady = true;
       var chips = $("goalChips");
       GOALS.forEach(function (g) {
-        chips.appendChild(on(el("button", { type: "button", class: "chip tile", style: "--gc:" + (GOAL_COLORS[g[1]] || "#6d5dfc") }, gic(g[1], "tile-ic"), g[0]), "click", function () { $("goal").value = g[0]; $("goal").focus(); summary(); }));
+        chips.appendChild(on(el("button", { type: "button", class: "chip tile", style: "--gc:" + (GOAL_COLORS[g[1]] || "#6d5dfc") }, gic(g[1], "tile-ic"), g[0]), "click", function () { $("goal").value = g[0]; $("mustShow").value = g[2] || ""; $("goal").focus(); summary(); }));
       });
       var sc = $("stakeChips");
       [5, 10, 25, 50].forEach(function (n) {
@@ -332,7 +334,7 @@
         seg.appendChild(on(el("button", { type: "button", role: "radio", "data-m": w[0], text: w[1] + (w[2] ? " · test" : "") }), "click", function () { state.windowMin = w[0]; summary(); }));
       });
       on($("dice"), "click", function () { $("code").value = WORDS[Math.floor(Math.random() * WORDS.length)] + (10 + Math.floor(Math.random() * 90)); summary(); });
-      ["goal", "stake", "code", "friend"].forEach(function (id) { on($(id), "input", summary); });
+      ["goal", "stake", "code", "mustShow", "friend"].forEach(function (id) { on($(id), "input", summary); });
     }
     summary();
   }
@@ -350,6 +352,8 @@
       el("div", { class: "tk-pot" }, el("small", { text: "Pot" }), el("b", { text: String(stake * 2 + roll) }), roll ? el("small", { text: "+" + roll + " rollover" }) : null),
       el("div", { class: "tk-p" }, avatar(friend, true), el("b", { text: name(friend) }), el("small", { text: "stakes " + stake + " to accept" }))));
     s.appendChild(el("div", { class: "tk-goal" }, gic(goalIcon(goal), "tk-gic"), el("b", { text: goal }), el("span", { class: "tk-code", text: code })));
+    var must = $("mustShow").value.trim();
+    if (must) s.appendChild(el("div", { class: "tk-must" }, el("small", { text: "Photo must show" }), el("b", { text: must }), el("span", { text: "AI checks by sight" })));
     s.appendChild(el("p", { class: "tk-foot", text: "You have " + balance(me()) + " credits · winner gets +30 XP · every goal proven +20 XP" }));
   }
 
@@ -434,6 +438,7 @@
         el("span", { text: b.status === "waiting_friend" ? "Held so far" : b.rollover_in ? "Pot · incl. " + b.rollover_in + " rollover" : "Pot (credits)" })),
       el("div", { class: "stat code" }, el("b", { text: b.code_word }), el("span", { text: "Code word · write it on paper in the photo" })),
       timeBox));
+    if (b.must_show) card.appendChild(el("div", { class: "must" }, ic("eye"), el("span", null, el("small", { text: "Photo must show" }), el("b", { text: b.must_show })), el("em", { text: "AI checks by sight" })));
 
     if (b.status === "waiting_friend") {
       var row = el("div", { class: "actions" });
@@ -504,7 +509,7 @@
     if (!pend) {
       var file = el("input", { type: "file", accept: "image/*", "aria-label": "Take or choose a proof photo" });
       var drop = el("label", { class: "drop" }, ic("camera"), el("b", { text: "Take or choose your proof photo" }),
-        el("span", { class: "muted", text: "Show the goal done + " + b.code_word + " on paper" }), file);
+        el("span", { class: "muted", text: "Show the goal done + " + b.code_word + " on paper" + (b.must_show ? " + " + b.must_show : "") }), file);
       on(file, "change", function () { if (file.files[0]) pick(b, file.files[0]); });
       ["dragenter", "dragover"].forEach(function (t) { on(drop, t, function (e) { e.preventDefault(); drop.classList.add("drag"); }); });
       ["dragleave", "drop"].forEach(function (t) { on(drop, t, function () { drop.classList.remove("drag"); }); });
@@ -620,10 +625,10 @@
     e.preventDefault();
     var goal = $("goal").value.trim();
     if (goal.length < 3) { toast("Write a goal (at least 3 characters).", "error"); $("goal").focus(); return; }
-    act({ action: "create", friend: $("friend").value, goal: goal, stake: Number($("stake").value), window_minutes: state.windowMin, code_word: $("code").value.trim() }, $("createBtn"))
+    act({ action: "create", friend: $("friend").value, goal: goal, stake: Number($("stake").value), window_minutes: state.windowMin, code_word: $("code").value.trim(), must_show: $("mustShow").value.trim() }, $("createBtn"))
       .then(function (r) {
         $("createBtn").disabled = false;
-        if (r) { $("goal").value = ""; $("code").value = ""; state.tab = "active"; renderBets(); summary(); $("bets").scrollIntoView({ behavior: "smooth" }); }
+        if (r) { $("goal").value = ""; $("code").value = ""; $("mustShow").value = ""; state.tab = "active"; renderBets(); summary(); $("bets").scrollIntoView({ behavior: "smooth" }); }
       });
   });
   on($("logForm"), "submit", async function (e) {

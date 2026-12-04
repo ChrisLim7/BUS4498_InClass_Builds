@@ -775,3 +775,18 @@ body { background-image: radial-gradient(900px 480px at 90% -10%, rgba(255, 138,
 button:not(.ghost):not(.danger):not(.icon-btn):not(.chip):not(.coin):not(.person):not([role="tab"]):not([role="radio"]):not(.thumb), .btn:not(.ghost) {
   background: var(--accent); box-shadow: 0 6px 14px -8px rgba(109, 93, 252, 0.55); }
 .hud-rings { opacity: 0.35; }
+
+/* ===== "Photo must show": the AI identifies this by sight ===== */
+.tk-must { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+  background: #fff; border: 1px dashed color-mix(in srgb, var(--gc, var(--accent)) 35%, var(--line)); }
+.tk-must small { font: 700 10px var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.tk-must b { font-size: 14px; color: var(--ink); }
+.tk-must span { margin-left: auto; font-size: 11.5px; color: var(--muted); }
+.bet .must { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+  background: color-mix(in srgb, var(--gc, var(--accent)) 6%, #fff); border: 1px solid color-mix(in srgb, var(--gc, var(--accent)) 20%, var(--line)); }
+.bet .must > svg, .bet .must > span:first-child { color: var(--gc, var(--accent)); flex: none; }
+.bet .must span { display: grid; line-height: 1.25; }
+.bet .must small { font: 700 10px var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.bet .must b { font-size: 14px; }
+.bet .must em { margin-left: auto; font-style: normal; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+@media (max-width: 640px) { .tk-must span, .bet .must em { display: none; } }

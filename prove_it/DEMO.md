@@ -6,7 +6,7 @@ Demo: Fri Dec 4, 3:00 PM. Open the app on a phone and a laptop before you start.
 Friends make bets all the time ("I'll hit the gym tomorrow, $10 says you won't") and then nobody keeps track, nobody can prove anything, and someone ends up arguing or not paying. ProveIt is for **pairs of friends who motivate each other with small bets**. It holds the stakes, checks the proof, and settles it so it's fair and nobody has to chase anyone.
 
 ## Q2. Which tasks, and who does each?
-- **AI:** looks at each proof photo and decides if it shows the goal done, reads the code word, and flags fakes or tricks. That's the judgment call a friend would otherwise argue about.
+- **AI:** looks at each proof photo and decides if it shows the goal done, reads the code word, identifies the bet's optional **Photo must show** item by sight (for example "an empty water bottle", not a word naming it), and flags fakes or tricks. That's the judgment call a friend would otherwise argue about.
 - **Code:** everything that must be exact: holding stakes, deadlines, reused-photo fingerprints (exact and look-alike), the final pass rule, payouts, rollover, the ledger.
 - **People:** the friend reviews anything the AI isn't sure about and approves every payout. Nothing moves without them.
 - **External tool:** Discord posts the approved result to the group.
