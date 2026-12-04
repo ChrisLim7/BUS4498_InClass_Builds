@@ -24,7 +24,7 @@ Friends make bets all the time ("I'll hit the gym tomorrow, $10 says you won't")
 
 ## Q4. Which model, and why?
 See `test/model-comparison.md` (Sonnet 5.5 vs Haiku 5.5 on every photo in the 8 cases, same Skill and prompt). We picked **Sonnet 5.5**: Haiku is cheaper, but it read the clear, empty water bottle as full and failed a real proof. A wrong "failed" costs a friend their stake, so accuracy wins over a fraction of a cent. The AI runs at **effort low**, because one photo needs one clear decision, not long reasoning.
-- **Bonus (efficiency):** the intro and the Skill are the same every call, so they're **prompt-cached**. Cached tokens cost 10% of normal input. Before/after numbers: TripSplit's runs in `../trip_split/test/model-comparison-before-caching.md` vs `../trip_split/test/model-comparison.md`, and the cached column in ProveIt's table.
+- **Bonus (efficiency, before/after):** the intro and the Skill are the same on every call, so we turned on **prompt caching**. Measured on ProveIt itself (`test/caching-before-after.md`, Sonnet 5.5, 5 photos × 2 rounds each way): **$0.0100 → $0.0068 per photo, 32% cheaper**, same verdicts (10/10 both ways), same speed (3.6 s).
 
 ## Q5. Is it better than doing it by hand?
 - By hand: text the photo, the friend looks, argue about whether it counts, someone remembers who owes what, Venmo later. Timed once: **[fill in: seconds to settle one bet by hand]**.
@@ -41,7 +41,10 @@ See `test/model-comparison.md` (Sonnet 5.5 vs Haiku 5.5 on every photo in the 8 
 - **"Isn't this just Splitwise / existing bet apps?"** Splitwise splits bills; it doesn't verify anything. Friend-bet apps exist (Friendzbet, betU), but ProveIt's point is **proof**: a code word in the photo, an AI judge, an exact + look-alike fingerprint check, and the loser approving the payout.
 - **"What if the AI is wrong?"** It can't move credits. A wrong pass still needs the loser to approve; a wrong fail can be retried until the deadline; anything unsure is held for the friend.
 - **"Prompt injection?"** Text in the photo or note that gives orders sets a flag, and code holds the photo for the friend (E3). The AI's output is only a JSON verdict; it has no tools.
-- **"Where's memory?"** Within a bet: earlier attempts and their reasons go into the prompt (E1). Across bets: balances, the rollover pot (N5) and every photo's fingerprints (E2).
+- **"Where's memory?"** Within a bet: earlier attempts and their reasons go into the prompt (E1). Across bets: balances, the rollover pot (N5), every photo's fingerprints (E2), and the **Bet log**, which keeps every finished bet (plus past bets added by hand) and drives the levels, streaks and badges.
 - **"Where's the Skill?"** `agent/skills/judge-proof/SKILL.md`, from the Skill Builder. It's loaded on every photo, and each verdict shows "Skill: judge-proof". The health check (`GET /functions/v1/prove`) confirms the deployed copy matches the file.
-- **"What does it cost?"** Every AI call is logged in `pi_runs` with tokens and time; see the comparison table.
+- **"What does it cost?"** Every AI call is logged in `pi_runs` with tokens and time; see the comparison table. About $0.0068 per photo with caching.
+- **"Who can change or erase the memory?"** Demo reset clears bets, photos and credits. The bet log can only be added to from the page (no edits or deletes); only the database owner can remove rows. Photo fingerprints are erased only by a reset.
+- **"What if Discord is down?"** The approval still settles the credits, and the bet card shows **Not posted** with the error instead of failing silently.
+- **"Someone floods the site?"** The prove function has a daily cap on AI calls (200 by default), every call is logged, and the API key lives only in Supabase Secrets.
 - **"Run something we didn't rehearse."** Let them pick a goal and code word, take the photo on the spot.

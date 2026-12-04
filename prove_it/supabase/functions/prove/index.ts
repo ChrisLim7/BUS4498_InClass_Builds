@@ -5,7 +5,8 @@
 //   3. Code makes the final call (pass / fail / held) and saves the photo and verdict. No credits move here:
 //      the bets function settles the bet, and the friend approves every payout.
 // Secrets: ANTHROPIC_API_KEY. Optional: PROVE_MODEL, PROVE_DAILY_LIMIT.
-// Test mode: {"dry_run": true} judges as usual but saves nothing; it may also name a model from TEST_MODELS.
+// Test mode: {"dry_run": true} judges as usual but saves nothing; it may also name a model from TEST_MODELS,
+// and {"no_cache": true} turns prompt caching off (only to measure the before/after of caching).
 
 import Anthropic from "npm:@anthropic-ai/sdk@0.131.0";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.117.2";
@@ -98,13 +99,13 @@ type Verdict = {
 type Usage = { model: string; input_tokens: number; output_tokens: number; cache_read_tokens: number; cache_write_tokens: number };
 
 // The intro and the Skill are the same on every call, so they are prompt-cached (cheaper within 5 minutes).
-async function askClaude(model: string, fixed: string, rest: string, image: string, mediaType: string, text: string) {
+async function askClaude(model: string, fixed: string, rest: string, image: string, mediaType: string, text: string, cache = true) {
   const client = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
   const res = await client.messages.create({
     model,
     max_tokens: 2000,
     system: [
-      { type: "text", text: fixed, cache_control: { type: "ephemeral" } },
+      cache ? { type: "text", text: fixed, cache_control: { type: "ephemeral" } } : { type: "text", text: fixed },
       { type: "text", text: rest },
     ],
     messages: [{
@@ -169,6 +170,8 @@ Deno.serve(async (req) => {
       model = String(body.model);
     }
     usage.model = model;
+    const noCache = body.no_cache === true;
+    if (noCache && !dryRun) throw new AppError("Turning caching off needs test mode (dry_run).", 403);
 
     // ---- the bet and the player (code) ----
     const player = String(body.player ?? "").toUpperCase();
@@ -252,7 +255,7 @@ Deno.serve(async (req) => {
     const note = String(body.note ?? "").slice(0, 200);
     if (attempts.length) notes.push(`Memory: read ${attempts.length} earlier attempt(s) on this bet.`);
 
-    const ai = await askClaude(model, fixed, rest, String(body.image), mediaType, `<note>${note || "(no note)"}</note>\nJudge this proof photo.`);
+    const ai = await askClaude(model, fixed, rest, String(body.image), mediaType, `<note>${note || "(no note)"}</note>\nJudge this proof photo.`, !noCache);
     usage = ai.usage;
 
     // ---- the final call (code) ----
