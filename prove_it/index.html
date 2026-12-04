@@ -12,9 +12,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
+<div class="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
 <a class="skip" href="#bets">Skip to bets</a>
 <header class="top">
   <div class="top-inner">
@@ -69,26 +70,26 @@
   </section>
 
   <section class="statbar" aria-label="ProveIt so far">
-    <div><b id="sBets">–</b><span>Bets made</span></div>
-    <div><b id="sPhotos">–</b><span>Photos judged</span></div>
-    <div><b id="sRate">–</b><span>Pass rate</span></div>
-    <div><b id="sPlay">–</b><span>Credits in play</span></div>
+    <div class="hud c1"><span class="hud-ic" data-icon="flag"></span><div><b id="sBets">–</b><span>Bets made</span></div></div>
+    <div class="hud c2"><span class="hud-ic" data-icon="camera"></span><div><b id="sPhotos">–</b><span>Photos judged</span></div></div>
+    <div class="hud c3"><span class="hud-ic" data-icon="target"></span><div><b id="sRate">–</b><span>Pass rate</span></div></div>
+    <div class="hud c4"><span class="hud-ic" data-icon="zap"></span><div><b id="sPlay">–</b><span>Credits in play</span></div></div>
   </section>
 
-  <section class="card board" aria-labelledby="boardTitle">
+  <section class="card board reveal" aria-labelledby="boardTitle">
     <div class="row between">
-      <div><h2 id="boardTitle">The rivalry</h2><p class="muted small" id="rivalLine">Play credits · not real money</p></div>
+      <div><p class="kicker"><span data-icon="trophy"></span>Leaderboard</p><h2 id="boardTitle">The rivalry</h2><p class="muted small" id="rivalLine">Play credits · not real money</p></div>
       <span class="muted small">XP: +20 per goal proven, +30 per bet won</span>
     </div>
     <div class="versus" id="versus"></div>
   </section>
 
-  <section class="how" id="how" aria-labelledby="howTitle">
-    <h2 id="howTitle" class="section-title">How it works</h2>
-    <ol class="steps">
-      <li><span class="num">1</span><h3>Make the bet</h3><p>Pick a goal, a stake and a deadline. Your friend accepts and stakes the same. The clock starts.</p></li>
-      <li><span class="num">2</span><h3>Prove it</h3><p>Take a photo that shows the goal done <em>and</em> the bet's code word on paper. The AI judges it in seconds.</p></li>
-      <li><span class="num">3</span><h3>Settle it</h3><p>Code drafts the payout. The friend who'd lose credits approves it, and the result posts to your Discord.</p></li>
+  <section class="how reveal" id="how" aria-labelledby="howTitle">
+    <div><p class="kicker"><span data-icon="star"></span>The game</p><h2 id="howTitle" class="section-title">How it works</h2></div>
+    <ol class="steps quests">
+      <li class="q1"><div class="emblem" data-icon="flag"></div><span class="num">Stage 1</span><h3>Make the bet</h3><p>Pick a goal, a stake and a deadline. Your friend accepts and stakes the same. The clock starts.</p><span class="reward"><span data-icon="zap"></span>Pot locked in</span></li>
+      <li class="q2"><div class="emblem" data-icon="camera"></div><span class="num">Stage 2</span><h3>Prove it</h3><p>Take a photo that shows the goal done <em>and</em> the bet's code word on paper. The AI judges it in seconds.</p><span class="reward"><span data-icon="star"></span>+20 XP per goal proven</span></li>
+      <li class="q3"><div class="emblem" data-icon="trophy"></div><span class="num">Stage 3</span><h3>Settle it</h3><p>Code drafts the payout. The friend who'd lose credits approves it, and the result posts to your Discord.</p><span class="reward"><span data-icon="trophy"></span>+30 XP per win</span></li>
     </ol>
     <div class="rules">
       <div><span class="rule-ic ok" data-icon="check"></span><b>Both prove it</b><span>Everyone gets their stake back</span></div>
@@ -98,8 +99,9 @@
   </section>
 
   <div class="grid">
-    <section class="card make" id="make" aria-labelledby="newTitle">
-      <h2 id="newTitle">New bet</h2>
+    <section class="card make reveal" id="make" aria-labelledby="newTitle">
+      <p class="kicker"><span data-icon="zap"></span>New challenge</p>
+      <h2 id="newTitle" class="card-title">Start a bet</h2>
       <form id="newBet" class="form" novalidate>
         <div class="full">
           <label for="goal">The goal</label>
@@ -133,7 +135,7 @@
       </form>
     </section>
 
-    <aside class="card feed" aria-labelledby="feedTitle">
+    <aside class="card feed reveal" aria-labelledby="feedTitle">
       <div class="row between">
         <h2 id="feedTitle">Activity</h2>
         <span class="live"><span class="dot" aria-hidden="true"></span>Live</span>
@@ -144,7 +146,7 @@
 
   <section id="bets" class="bets-section" aria-labelledby="betsTitle">
     <div class="row between section-head">
-      <h2 id="betsTitle" class="section-title">Bets</h2>
+      <div><p class="kicker"><span data-icon="activity"></span>The arena</p><h2 id="betsTitle" class="section-title">Bets</h2></div>
       <div class="row">
         <div class="tabs" role="tablist" aria-label="Bets">
           <button type="button" role="tab" id="tabActive" aria-selected="true">Active <span class="count" id="nActive">0</span></button>
@@ -156,9 +158,10 @@
     <div id="betsList" class="bets"></div>
   </section>
 
-  <section id="log" class="log-section" aria-labelledby="logTitle">
+  <section id="log" class="log-section reveal" aria-labelledby="logTitle">
     <div class="row between section-head">
       <div>
+        <p class="kicker"><span data-icon="book"></span>Hall of records</p>
         <h2 id="logTitle" class="section-title">Bet log</h2>
         <p class="muted small">Every bet you two have finished, kept for good. Demo resets don't erase it.</p>
       </div>
@@ -205,6 +208,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

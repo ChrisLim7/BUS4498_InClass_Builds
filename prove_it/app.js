@@ -55,6 +55,20 @@
     return s;
   }
   function ic(name, cls) { var s = el("span", { class: cls || "" }); s.setAttribute("data-icon", name); s.appendChild(icon(name)); return s; }
+  var GOAL_COLORS = { droplet: "#8fc8ff", coffee: "#f5c26b", sun: "#ffd36b", book: "#c9a7ff", activity: "#ff8a7a", moon: "#9fb4ff", target: "#d4f25c" };
+  function goalColor(goal) { return GOAL_COLORS[goalIcon(goal)] || "#d4f25c"; }
+  // Count a number up from its current value (skipped for reduced motion).
+  function countTo(node, to, suffix) {
+    suffix = suffix || "";
+    var from = parseInt(node.textContent, 10);
+    if (isNaN(from) || from === to || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { node.textContent = to + suffix; return; }
+    var t0 = performance.now(), dur = 700;
+    (function step(t) {
+      var k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      node.textContent = Math.round(from + (to - from) * e) + suffix;
+      if (k < 1) requestAnimationFrame(step);
+    })(t0);
+  }
   function goalIcon(goal) {
     var g = (goal || "").toLowerCase();
     if (/water|bottle|drink|hydrat/.test(g)) return "droplet";
@@ -169,8 +183,9 @@
     var inPlay = state.bets.reduce(function (s, b) {
       return s + (b.status === "waiting_friend" ? b.stake : b.status === "live" || b.status === "results" ? potOf(b) : 0);
     }, 0) + Math.max(0, pairPot());
-    $("sBets").textContent = state.bets.length; $("sPhotos").textContent = judged;
-    $("sRate").textContent = judged ? Math.round((good / judged) * 100) + "%" : "–"; $("sPlay").textContent = inPlay;
+    countTo($("sBets"), state.bets.length); countTo($("sPhotos"), judged);
+    if (judged) countTo($("sRate"), Math.round((good / judged) * 100), "%"); else $("sRate").textContent = "–";
+    countTo($("sPlay"), inPlay);
   }
   // ---------- Game layer: XP, levels, streaks, badges (all from the permanent bet log) ----------
   function provedIn(row, id) {
@@ -288,11 +303,11 @@
       builderReady = true;
       var chips = $("goalChips");
       GOALS.forEach(function (g) {
-        chips.appendChild(on(el("button", { type: "button", class: "chip" }, ic(g[1]), g[0]), "click", function () { $("goal").value = g[0]; $("goal").focus(); summary(); }));
+        chips.appendChild(on(el("button", { type: "button", class: "chip tile", style: "--gc:" + (GOAL_COLORS[g[1]] || "#d4f25c") }, ic(g[1], "tile-ic"), g[0]), "click", function () { $("goal").value = g[0]; $("goal").focus(); summary(); }));
       });
       var sc = $("stakeChips");
       [5, 10, 25, 50].forEach(function (n) {
-        sc.appendChild(on(el("button", { type: "button", role: "radio", "data-n": n, text: String(n) }), "click", function () { $("stake").value = n; summary(); }));
+        sc.appendChild(on(el("button", { type: "button", role: "radio", class: "coin", "data-n": n, text: String(n) }), "click", function () { $("stake").value = n; summary(); }));
       });
       var seg = $("windowSeg");
       WINDOWS.forEach(function (w) {
@@ -309,10 +324,15 @@
     Array.prototype.forEach.call($("windowSeg").children, function (b) { b.setAttribute("aria-checked", String(Number(b.getAttribute("data-m")) === state.windowMin)); });
     var friend = $("friend").value, roll = Math.max(0, pairPot()), s = $("summary"); s.textContent = "";
     if (!friend || !stake) return;
-    s.appendChild(el("span", null, "Pot ", el("b", { text: String(stake * 2 + roll) }), roll ? " (includes " + roll + " rolled over)" : "",
-      " · You stake ", el("b", { text: String(stake) }), " now, " + name(friend) + " stakes " + stake + " to accept · ",
-      el("b", { text: windowLabel(state.windowMin) }), " to prove it · code word ",
-      el("b", { text: ($("code").value.trim().toUpperCase() || "random") }), ". You have " + balance(me()) + " credits."));
+    var goal = $("goal").value.trim() || "Your goal here", code = $("code").value.trim().toUpperCase() || "RANDOM";
+    s.style.setProperty("--gc", goalColor(goal));
+    s.appendChild(el("div", { class: "tk-top" }, el("span", { class: "tk-label" }, ic("zap"), "Challenge preview"), el("span", { class: "tk-time", text: windowLabel(state.windowMin) })));
+    s.appendChild(el("div", { class: "tk-duel" },
+      el("div", { class: "tk-p" }, avatar(me(), true), el("b", { text: name(me()) }), el("small", { text: "stakes " + stake + " now" })),
+      el("div", { class: "tk-pot" }, el("small", { text: "Pot" }), el("b", { text: String(stake * 2 + roll) }), roll ? el("small", { text: "+" + roll + " rollover" }) : null),
+      el("div", { class: "tk-p" }, avatar(friend, true), el("b", { text: name(friend) }), el("small", { text: "stakes " + stake + " to accept" }))));
+    s.appendChild(el("div", { class: "tk-goal" }, ic(goalIcon(goal), "tk-gic"), el("b", { text: goal }), el("span", { class: "tk-code", text: code })));
+    s.appendChild(el("p", { class: "tk-foot", text: "You have " + balance(me()) + " credits · winner gets +30 XP · every goal proven +20 XP" }));
   }
 
   // ---------- Activity feed ----------
@@ -372,7 +392,7 @@
     var proofs = state.proofs.filter(function (p) { return p.bet_id === b.id; });
     var inBet = me() === b.player_a || me() === b.player_b;
     var history = !isActive(b), compact = history && !state.open[b.id];
-    var card = el("article", { class: "bet" + (b.status === "live" ? " is-live" : "") + (compact ? " compact" : ""), "aria-label": b.goal });
+    var card = el("article", { class: "bet st-" + b.status + (b.status === "live" ? " is-live" : "") + (compact ? " compact" : ""), "aria-label": b.goal, style: "--gc:" + goalColor(b.goal) });
 
     card.appendChild(el("div", { class: "bet-head" },
       el("div", { class: "goal" }, ic(goalIcon(b.goal), "goal-ic"),
@@ -612,6 +632,11 @@
     if (typed === "RESET") act({ action: "reset", confirm: "RESET" });
   });
   on($("lightbox"), "click", function (e) { if (e.target === $("lightbox")) $("lightbox").close(); });
+  document.documentElement.classList.add("js");
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, { threshold: 0.08 });
+    document.querySelectorAll(".reveal").forEach(function (n) { io.observe(n); });
+  } else document.querySelectorAll(".reveal").forEach(function (n) { n.classList.add("in"); });
   setInterval(tick, 1000);
   setInterval(function () {
     var a = document.activeElement;
