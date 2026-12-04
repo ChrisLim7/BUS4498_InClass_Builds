@@ -1,114 +1,329 @@
 // ProveIt website. Reads the database directly (read-only, through row-level security) and sends every change
 // through the two Edge Functions: "prove" (the AI judges a photo) and "bets" (everything else, fixed code).
+// All user text is rendered with textContent, never as HTML.
 (function () {
   "use strict";
   var CFG = window.PROVEIT_CONFIG;
   var sb = window.supabase.createClient(CFG.supabaseUrl, CFG.publishableKey);
   var FN = CFG.supabaseUrl + "/functions/v1/";
+  var START = 100;
   var COLORS = { CHRISTIAN: "#d4f25c", THEO: "#8fc8ff" };
   var LABELS = {
-    waiting_friend: "Waiting for friend", live: "Live", results: "Waiting for approval", settled: "Settled", called_off: "Called off",
+    waiting_friend: "Waiting for friend", live: "Live", results: "Needs approval", settled: "Settled", called_off: "Called off",
     passed: "Passed", failed: "Failed", held: "Held for friend", counted: "Counted by friend", not_counted: "Not counted", reused: "Reused photo",
   };
-  var state = { players: [], bets: [], proofs: [], ledger: [] };
+  var WINDOWS = [[2, "2 min", "test"], [60, "1 hour"], [720, "12 hours"], [1440, "24 hours"], [2880, "48 hours"]];
+  var GOALS = [
+    ["Finish a full water bottle", "droplet"], ["Eat a real meal today", "coffee"], ["Go for a walk outside", "sun"],
+    ["Read 10 pages", "book"], ["Hit the gym", "activity"], ["Make your bed", "moon"],
+  ];
+  var WORDS = ["MANGO", "TIGER", "COMET", "PANDA", "MAPLE", "ROCKET", "LEMON", "OTTER", "CEDAR", "BISON"];
+  var state = { players: [], bets: [], proofs: [], ledger: [], tab: "active", windowMin: 1440, open: {}, pending: {}, busy: false };
 
+  // ---------- Icons (inline SVG, stroke style) ----------
+  var ICONS = {
+    check: ["M20 6 9 17l-5-5"], x: ["M18 6 6 18", "M6 6l12 12"], clock: ["c12,12,10", "M12 6v6l4 2"],
+    camera: ["M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z", "c12,13,4"],
+    award: ["c12,8,7", "M8.21 13.89 7 23l5-3 5 3-1.21-9.12"], droplet: ["M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"],
+    coffee: ["M18 8h1a4 4 0 0 1 0 8h-1", "M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z", "M6 1v3", "M10 1v3", "M14 1v3"],
+    sun: ["c12,12,5", "M12 1v2", "M12 21v2", "M4.22 4.22l1.42 1.42", "M18.36 18.36l1.42 1.42", "M1 12h2", "M21 12h2", "M4.22 19.78l1.42-1.42", "M18.36 5.64l1.42-1.42"],
+    book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
+    activity: ["M22 12h-4l-3 9L9 3l-3 9H2"], moon: ["M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"],
+    shuffle: ["M16 3h5v5", "M4 20 21 3", "M21 16v5h-5", "M15 15l6 6", "M4 4l5 5"], zap: ["M13 2 3 14h9l-1 8 10-12h-9l1-8z"],
+    alert: ["M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z", "M12 9v4", "M12 17h.01"],
+    refresh: ["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0 1 14.85-3.36L23 10", "M1 14l4.64 4.36A9 9 0 0 0 20.49 15"],
+    send: ["M22 2 11 13", "M22 2l-7 20-4-9-9-4 20-7z"], message: ["M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"],
+    shield: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"], image: ["M3 3h18v18H3z", "c8.5,8.5,1.5", "M21 15l-5-5L5 21"],
+    users: ["M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2", "c9,7,4", "M23 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
+    flag: ["M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z", "M4 22v-7"], target: ["c12,12,10", "c12,12,6", "c12,12,2"],
+  };
+  function icon(name) {
+    var NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ic"); s.setAttribute("aria-hidden", "true");
+    s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "2");
+    s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round");
+    (ICONS[name] || ICONS.target).forEach(function (d) {
+      var n;
+      if (d.charAt(0) === "c") { var p = d.slice(1).split(","); n = document.createElementNS(NS, "circle"); n.setAttribute("cx", p[0]); n.setAttribute("cy", p[1]); n.setAttribute("r", p[2]); }
+      else { n = document.createElementNS(NS, "path"); n.setAttribute("d", d); }
+      s.appendChild(n);
+    });
+    return s;
+  }
+  function ic(name, cls) { var s = el("span", { class: cls || "" }); s.setAttribute("data-icon", name); s.appendChild(icon(name)); return s; }
+  function goalIcon(goal) {
+    var g = (goal || "").toLowerCase();
+    if (/water|bottle|drink|hydrat/.test(g)) return "droplet";
+    if (/meal|eat|food|lunch|dinner|breakfast|cook/.test(g)) return "coffee";
+    if (/walk|outside|steps|hike/.test(g)) return "sun";
+    if (/read|book|page|study|homework/.test(g)) return "book";
+    if (/gym|workout|push|lift|run|exercise|sport/.test(g)) return "activity";
+    if (/bed|sleep|wake/.test(g)) return "moon";
+    return "target";
+  }
+
+  // ---------- Small helpers ----------
   function $(id) { return document.getElementById(id); }
   function el(tag, attrs) {
     var n = document.createElement(tag);
     if (attrs) Object.keys(attrs).forEach(function (k) {
-      if (k === "text") n.textContent = attrs[k]; else if (attrs[k] !== null && attrs[k] !== undefined) n.setAttribute(k, attrs[k]);
+      if (k === "text") n.textContent = attrs[k]; else if (attrs[k] !== null && attrs[k] !== undefined && attrs[k] !== false) n.setAttribute(k, attrs[k]);
     });
     for (var i = 2; i < arguments.length; i++) {
       var c = arguments[i];
       if (c === null || c === undefined || c === false) continue;
-      n.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+      n.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
     }
     return n;
   }
+  function on(node, ev, fn) { node.addEventListener(ev, fn); return node; }
   function name(id) { var p = state.players.find(function (x) { return x.id === id; }); return p ? p.name : id; }
   function me() { return localStorage.getItem("pi.me") || "CHRISTIAN"; }
+  function other(id) { var p = state.players.find(function (x) { return x.id !== id; }); return p ? p.id : ""; }
   function pill(s) { return el("span", { class: "pill " + s, text: LABELS[s] || s }); }
-  function avatar(id) { return el("span", { class: "avatar", style: "background:" + (COLORS[id] || "#888"), "aria-hidden": "true", text: name(id).charAt(0) }); }
-  var toastTimer;
-  function toast(text, isError) {
-    var t = $("toast"); t.textContent = text; t.className = "toast" + (isError ? " error" : ""); t.hidden = false;
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, isError ? 7000 : 4500);
-  }
+  function avatar(id, lg) { return el("span", { class: "avatar" + (lg ? " lg" : ""), style: "background:" + (COLORS[id] || "#888"), "aria-hidden": "true", text: name(id).charAt(0) }); }
+  function windowLabel(m) { var w = WINDOWS.find(function (x) { return x[0] === m; }); return w ? w[1] + (w[2] ? " (test)" : "") : m + " min"; }
   function balance(id) { return state.ledger.filter(function (r) { return r.player_id === id; }).reduce(function (s, r) { return s + r.amount; }, 0); }
   function pairPot() { return state.ledger.filter(function (r) { return r.pair; }).reduce(function (s, r) { return s + r.amount; }, 0); }
-  function windowLabel(m) { return m === 2 ? "2 min (test)" : m === 60 ? "1 hour" : (m / 60) + " hours"; }
+  function potOf(b) { return b.stake * 2 + (b.rollover_in || 0); }
+  function ago(iso) {
+    var s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
+    if (s < 45) return "just now"; if (s < 3600) return Math.round(s / 60) + "m ago"; if (s < 86400) return Math.round(s / 3600) + "h ago";
+    return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
+  }
   function left(deadline) {
     var ms = Date.parse(deadline) - Date.now();
     if (ms <= 0) return "Time's up";
     var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-    return (h ? h + "h " : "") + (h || m ? m + "m " : "") + (h ? "" : sec + "s") + " left";
+    return h ? h + "h " + m + "m" : m ? m + "m " + (sec < 10 ? "0" : "") + sec + "s" : sec + "s";
+  }
+  var toastTimer;
+  function toast(text, kind) {
+    var t = $("toast"); t.textContent = text; t.className = "toast" + (kind ? " " + kind : ""); t.hidden = false;
+    t.style.animation = "none"; void t.offsetWidth; t.style.animation = "";
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, kind === "error" ? 7000 : 5000);
+  }
+  function confetti() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var box = $("confetti"), colors = ["#d4f25c", "#8fc8ff", "#7ee2a0", "#f2eee5", "#f5c26b"];
+    for (var i = 0; i < 60; i++) {
+      var p = el("i", { style: "left:" + (Math.random() * 100) + "%;background:" + colors[i % colors.length] + ";--dx:" + Math.round(Math.random() * 160 - 80) + "px;--rot:" +
+        Math.round(Math.random() * 720 - 360) + "deg;animation-delay:" + (Math.random() * 0.25).toFixed(2) + "s;animation-duration:" + (1.3 + Math.random() * 0.9).toFixed(2) + "s" });
+      box.appendChild(p);
+    }
+    setTimeout(function () { box.textContent = ""; }, 2600);
   }
 
+  // ---------- Server calls ----------
   async function call(fn, body) {
     var res = await fetch(FN + fn, { method: "POST", headers: { apikey: CFG.publishableKey, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     var data = await res.json().catch(function () { return { ok: false, message: "The server didn't answer (HTTP " + res.status + ")." }; });
     if (!data.ok) throw new Error(data.message || "Something went wrong.");
     return data;
   }
+  function niceTimes(msg) {
+    return String(msg).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, function (iso) { return new Date(iso).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }); });
+  }
   async function act(body, btn) {
     if (btn) btn.disabled = true;
     try {
       var r = await call("bets", Object.assign({ player: me() }, body));
-      toast(r.message.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, function (iso) { return new Date(iso).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }); }));
+      toast(niceTimes(r.message), body.action === "approve" ? "good" : "");
+      if (body.action === "approve") confetti();
       await load(); return r;
-    }
-    catch (e) { toast(e.message, true); if (btn) btn.disabled = false; }
+    } catch (e) { toast(e.message, "error"); if (btn) btn.disabled = false; }
   }
 
   async function load() {
     var r = await Promise.all([
       sb.from("pi_players").select("*").order("sort"),
-      sb.from("pi_bets").select("*").order("created_at", { ascending: false }).limit(12),
+      sb.from("pi_bets").select("*").order("created_at", { ascending: false }).limit(60),
       sb.from("pi_proofs").select("*").order("created_at"),
-      sb.from("pi_ledger").select("player_id, pair, amount"),
+      sb.from("pi_ledger").select("player_id, pair, amount, kind, created_at"),
     ]);
+    if (r[0].error) { toast("Couldn't load the bets. Check your connection.", "error"); return; }
     state.players = r[0].data || []; state.bets = r[1].data || []; state.proofs = r[2].data || []; state.ledger = r[3].data || [];
     render();
   }
 
+  // ---------- Render: top of page ----------
   function render() {
+    renderPicker(); renderStats(); renderBoard(); renderBuilder(); renderFeed(); renderBets(); tick();
+  }
+  function renderPicker() {
     var picker = $("picker"); picker.textContent = "";
     state.players.forEach(function (p) {
-      var b = el("button", { type: "button", class: "person", role: "radio", "aria-checked": String(p.id === me()) }, avatar(p.id), p.name);
-      b.addEventListener("click", function () { localStorage.setItem("pi.me", p.id); render(); });
-      picker.appendChild(b);
+      picker.appendChild(on(el("button", { type: "button", class: "person", role: "radio", "aria-checked": String(p.id === me()) }, avatar(p.id), p.name), "click", function () {
+        localStorage.setItem("pi.me", p.id); render(); toast("You're now " + p.name + ".");
+      }));
     });
-    var w = $("wallets"); w.textContent = "";
-    state.players.forEach(function (p) { w.appendChild(el("li", null, el("b", { text: String(balance(p.id)) }), el("span", { text: p.name + "'s credits" }))); });
-    w.appendChild(el("li", null, el("b", { text: String(pairPot()) }), el("span", { text: "Rollover pot (next bet)" })));
-    var f = $("friend"); var keep = f.value; f.textContent = "";
+  }
+  function renderStats() {
+    var judged = state.proofs.length, good = state.proofs.filter(function (p) { return p.status === "passed" || p.status === "counted"; }).length;
+    var inPlay = state.bets.reduce(function (s, b) {
+      return s + (b.status === "waiting_friend" ? b.stake : b.status === "live" || b.status === "results" ? potOf(b) : 0);
+    }, 0) + Math.max(0, pairPot());
+    $("sBets").textContent = state.bets.length; $("sPhotos").textContent = judged;
+    $("sRate").textContent = judged ? Math.round((good / judged) * 100) + "%" : "–"; $("sPlay").textContent = inPlay;
+  }
+  function recordOf(id) {
+    var wins = 0;
+    state.bets.forEach(function (b) {
+      var p = b.proposal;
+      if (b.status === "settled" && p && p.outcome === "one_won" && p.payouts && p.payouts[0] && p.payouts[0].player === id) wins++;
+    });
+    var proven = state.proofs.filter(function (p) { return p.player_id === id && (p.status === "passed" || p.status === "counted"); }).length;
+    var photos = state.proofs.filter(function (p) { return p.player_id === id; }).length;
+    return { wins: wins, proven: proven, photos: photos };
+  }
+  function renderBoard() {
+    var v = $("versus"); v.textContent = "";
+    var ps = state.players.slice(0, 2);
+    function card(p) {
+      var bal = balance(p.id), d = bal - START, rec = recordOf(p.id);
+      return el("div", { class: "player" + (p.id === me() ? " is-me" : "") },
+        el("div", { class: "player-head" }, avatar(p.id, true), el("b", { text: p.name })),
+        el("div", null, el("span", { class: "credits", text: String(bal) }, el("small", { text: "credits" })),
+          d ? el("span", { class: "delta " + (d > 0 ? "up" : "down"), text: (d > 0 ? "+" : "") + d }) : null),
+        el("div", { class: "pstats" },
+          el("div", null, el("b", { text: String(rec.wins) }), el("span", { text: "Bets won" })),
+          el("div", null, el("b", { text: String(rec.proven) }), el("span", { text: "Goals proven" })),
+          el("div", null, el("b", { text: String(rec.photos) }), el("span", { text: "Photos sent" }))));
+    }
+    if (ps[0]) v.appendChild(card(ps[0]));
+    v.appendChild(el("div", { class: "pot" }, el("span", { class: "vs", text: "vs" }),
+      el("div", { class: "pot-box" }, el("b", { text: String(Math.max(0, pairPot())) }), el("span", { text: "Rollover pot" }))));
+    if (ps[1]) v.appendChild(card(ps[1]));
+  }
+
+  // ---------- New bet builder ----------
+  var builderReady = false;
+  function renderBuilder() {
+    var f = $("friend"), keep = f.value; f.textContent = "";
     state.players.filter(function (p) { return p.id !== me(); }).forEach(function (p) { f.appendChild(el("option", { value: p.id, text: p.name })); });
     if (keep && keep !== me()) f.value = keep;
-    var box = $("bets"); box.textContent = "";
-    if (!state.bets.length) box.appendChild(el("p", { class: "empty", text: "No bets yet. Make one above." }));
-    state.bets.forEach(function (b) { box.appendChild(betCard(b)); });
-    tick();
+    if (!builderReady) {
+      builderReady = true;
+      var chips = $("goalChips");
+      GOALS.forEach(function (g) {
+        chips.appendChild(on(el("button", { type: "button", class: "chip" }, ic(g[1]), g[0]), "click", function () { $("goal").value = g[0]; $("goal").focus(); summary(); }));
+      });
+      var sc = $("stakeChips");
+      [5, 10, 25, 50].forEach(function (n) {
+        sc.appendChild(on(el("button", { type: "button", role: "radio", "data-n": n, text: String(n) }), "click", function () { $("stake").value = n; summary(); }));
+      });
+      var seg = $("windowSeg");
+      WINDOWS.forEach(function (w) {
+        seg.appendChild(on(el("button", { type: "button", role: "radio", "data-m": w[0], text: w[1] + (w[2] ? " · test" : "") }), "click", function () { state.windowMin = w[0]; summary(); }));
+      });
+      on($("dice"), "click", function () { $("code").value = WORDS[Math.floor(Math.random() * WORDS.length)] + (10 + Math.floor(Math.random() * 90)); summary(); });
+      ["goal", "stake", "code", "friend"].forEach(function (id) { on($(id), "input", summary); });
+    }
+    summary();
+  }
+  function summary() {
+    var stake = Math.max(0, Math.min(100, Math.floor(Number($("stake").value) || 0)));
+    Array.prototype.forEach.call($("stakeChips").children, function (b) { b.setAttribute("aria-checked", String(Number(b.getAttribute("data-n")) === stake)); });
+    Array.prototype.forEach.call($("windowSeg").children, function (b) { b.setAttribute("aria-checked", String(Number(b.getAttribute("data-m")) === state.windowMin)); });
+    var friend = $("friend").value, roll = Math.max(0, pairPot()), s = $("summary"); s.textContent = "";
+    if (!friend || !stake) return;
+    s.appendChild(el("span", null, "Pot ", el("b", { text: String(stake * 2 + roll) }), roll ? " (includes " + roll + " rolled over)" : "",
+      " · You stake ", el("b", { text: String(stake) }), " now, " + name(friend) + " stakes " + stake + " to accept · ",
+      el("b", { text: windowLabel(state.windowMin) }), " to prove it · code word ",
+      el("b", { text: ($("code").value.trim().toUpperCase() || "random") }), ". You have " + balance(me()) + " credits."));
+  }
+
+  // ---------- Activity feed ----------
+  function renderFeed() {
+    var ev = [];
+    state.bets.forEach(function (b) {
+      var g = "“" + b.goal + "”";
+      ev.push({ t: b.created_at, ic: "flag", cls: "", parts: [name(b.player_a), " bet ", name(b.player_b), " · " + g + " · " + b.stake + " each"] });
+      if (b.accepted_at) ev.push({ t: b.accepted_at, ic: "users", cls: "money", parts: [name(b.player_b), " accepted · pot " + potOf(b) + (b.rollover_in ? " with rollover" : "")] });
+      if (b.settled_at && b.status === "settled") {
+        var p = b.proposal || {}, txt = p.outcome === "both_done" ? "Both proved it · stakes returned" : p.outcome === "one_won" ? name(p.payouts[0].player) + " won " + p.total + " credits" : "Nobody proved it · " + p.total + " rolled over";
+        ev.push({ t: b.settled_at, ic: p.outcome === "both_missed" ? "refresh" : "award", cls: p.outcome === "both_missed" ? "roll" : "money", parts: [txt, " · approved by ", name(b.approved_by)] });
+      }
+      if (b.settled_at && b.status === "called_off") ev.push({ t: b.settled_at, ic: "x", cls: "fail", parts: [g + " called off"] });
+    });
+    state.proofs.forEach(function (p) {
+      var b = state.bets.find(function (x) { return x.id === p.bet_id; });
+      var cls = p.status === "passed" || p.status === "counted" ? "pass" : p.status === "held" ? "held" : "fail";
+      var icn = cls === "pass" ? "check" : cls === "held" ? "alert" : "x";
+      ev.push({ t: p.created_at, ic: icn, cls: cls, parts: [name(p.player_id), "'s photo: " + (LABELS[p.status] || p.status).toLowerCase() + (b ? " · " + b.goal : "")] });
+    });
+    ev.sort(function (a, b) { return Date.parse(b.t) - Date.parse(a.t); });
+    var ol = $("events"); ol.textContent = "";
+    if (!ev.length) { ol.appendChild(el("li", { class: "empty-ev", text: "Nothing yet. Make the first bet." })); return; }
+    ev.slice(0, 14).forEach(function (e) {
+      var p = el("p"); e.parts.forEach(function (x, i) { p.appendChild(i === 0 || (i === 2 && e.parts.length > 3) ? el("b", { text: x }) : document.createTextNode(x)); });
+      ol.appendChild(el("li", null, ic(e.ic, "ev-ic " + e.cls), el("div", null, p, el("time", { datetime: e.t, text: ago(e.t) }))));
+    });
+  }
+
+  // ---------- Bets ----------
+  function isActive(b) { return b.status === "waiting_friend" || b.status === "live" || b.status === "results"; }
+  function renderBets() {
+    var active = state.bets.filter(isActive), done = state.bets.filter(function (b) { return !isActive(b); });
+    $("nActive").textContent = active.length; $("nDone").textContent = done.length;
+    $("tabActive").setAttribute("aria-selected", String(state.tab === "active")); $("tabDone").setAttribute("aria-selected", String(state.tab === "done"));
+    var list = state.tab === "active" ? active : done, box = $("betsList"); box.textContent = "";
+    if (!list.length) {
+      box.appendChild(state.tab === "active"
+        ? el("div", { class: "empty" }, ic("flag"), el("b", { text: "No active bets" }), el("span", { text: "Pick a goal above and challenge your friend." }),
+            el("a", { class: "btn", href: "#make", text: "Make a bet" }))
+        : el("div", { class: "empty" }, ic("clock"), el("b", { text: "No finished bets yet" }), el("span", { text: "Settled and called-off bets show up here." })));
+      return;
+    }
+    list.forEach(function (b) { box.appendChild(betCard(b)); });
+  }
+
+  function timeline(b) {
+    var steps = ["Accepted", "Proving", "Approval", "Settled"];
+    var idx = { waiting_friend: 0, live: 1, results: 2, settled: 4, called_off: 4 }[b.status];
+    return el.apply(null, ["ol", { class: "timeline", "aria-label": "Progress" }].concat(steps.map(function (s, i) {
+      return el("li", { class: i < idx ? "done" : i === idx ? "now" : "", text: s });
+    })));
   }
 
   function betCard(b) {
     var proofs = state.proofs.filter(function (p) { return p.bet_id === b.id; });
-    var pot = b.stake * 2 + (b.rollover_in || 0);
     var inBet = me() === b.player_a || me() === b.player_b;
-    var clock = el("b", { class: "clock", "data-deadline": b.deadline || "" , text: b.status === "live" ? left(b.deadline) : b.status === "waiting_friend" ? windowLabel(b.window_minutes) : "Closed" });
-    var card = el("article", { class: "bet" },
-      el("div", { class: "bet-head" },
+    var history = !isActive(b), compact = history && !state.open[b.id];
+    var card = el("article", { class: "bet" + (b.status === "live" ? " is-live" : "") + (compact ? " compact" : ""), "aria-label": b.goal });
+
+    card.appendChild(el("div", { class: "bet-head" },
+      el("div", { class: "goal" }, ic(goalIcon(b.goal), "goal-ic"),
         el("div", null, el("h3", { text: b.goal }),
-          el("p", { class: "meta", text: name(b.player_a) + " vs " + name(b.player_b) + " · " + b.stake + " credits each · " + windowLabel(b.window_minutes) })),
-        pill(b.status)),
-      el("div", { class: "stats" },
-        el("div", { class: "stat" }, el("b", { text: String(pot) }), el("span", { text: b.rollover_in ? "Pot (incl. " + b.rollover_in + " rollover)" : "Pot (credits)" })),
-        el("div", { class: "stat code" }, el("b", { text: b.code_word }), el("span", { text: "Code word: show it in your photo" })),
-        el("div", { class: "stat" }, clock, el("span", { text: "Time" }))));
+          el("p", { class: "meta" }, el("span", { class: "stack" }, avatar(b.player_a), avatar(b.player_b)), name(b.player_a) + " vs " + name(b.player_b) + " · " + b.stake + " each · " + windowLabel(b.window_minutes)))),
+      pill(b.status)));
+
+    if (b.status !== "called_off") card.appendChild(timeline(b));
+
+    var timeBox;
+    if (b.status === "live") {
+      var total = b.window_minutes * 60000, rem = Math.max(0, Date.parse(b.deadline) - Date.now()), pct = Math.round((rem / total) * 100);
+      timeBox = el("div", { class: "stat" }, el("b", { class: "clock", "data-deadline": b.deadline, "data-total": total, text: left(b.deadline) }), el("span", { text: "Left to prove it" }),
+        el("div", { class: "bar" + (pct < 20 ? " low" : "") }, el("i", { style: "width:" + pct + "%" })));
+    } else {
+      timeBox = el("div", { class: "stat" }, el("b", { text: b.status === "waiting_friend" ? windowLabel(b.window_minutes).replace(" (test)", "") : "Closed" }),
+        el("span", { text: b.status === "waiting_friend" ? "Starts when accepted" : "Deadline " + (b.deadline ? new Date(b.deadline).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—") }));
+    }
+    card.appendChild(el("div", { class: "stats" },
+      el("div", { class: "stat" }, el("b", { text: String(b.status === "waiting_friend" ? b.stake : potOf(b)) }),
+        el("span", { text: b.status === "waiting_friend" ? "Held so far" : b.rollover_in ? "Pot · incl. " + b.rollover_in + " rollover" : "Pot (credits)" })),
+      el("div", { class: "stat code" }, el("b", { text: b.code_word }), el("span", { text: "Code word · write it on paper in the photo" })),
+      timeBox));
 
     if (b.status === "waiting_friend") {
       var row = el("div", { class: "actions" });
-      if (me() === b.player_b) { var acc = el("button", { type: "button", text: "Accept & stake " + b.stake }); acc.addEventListener("click", function () { act({ action: "accept", bet_id: b.id }, acc); }); row.appendChild(acc); }
-      else if (me() === b.player_a) { row.appendChild(el("span", { class: "muted", text: "Waiting for " + name(b.player_b) + " to accept. " })); var c = el("button", { type: "button", class: "ghost small", text: "Cancel" }); c.addEventListener("click", function () { act({ action: "cancel", bet_id: b.id }, c); }); row.appendChild(c); }
+      if (me() === b.player_b) {
+        row.appendChild(on(el("button", { type: "button" }, ic("check"), "Accept & stake " + b.stake), "click", function (e) { act({ action: "accept", bet_id: b.id }, e.currentTarget); }));
+        row.appendChild(el("span", { class: "muted small", text: "The clock starts when you accept." }));
+      } else if (me() === b.player_a) {
+        row.appendChild(el("span", { class: "waiting" }, el("span", { class: "spinner" }), "Waiting for " + name(b.player_b) + " to accept"));
+        row.appendChild(on(el("button", { type: "button", class: "ghost small", text: "Cancel & refund" }), "click", function (e) { act({ action: "cancel", bet_id: b.id }, e.currentTarget); }));
+      }
       card.appendChild(row);
       return card;
     }
@@ -118,56 +333,90 @@
     card.appendChild(sides);
 
     if (b.status === "live" && inBet) {
+      var bothDone = [b.player_a, b.player_b].every(function (pid) { return proofs.some(function (p) { return p.player_id === pid && (p.status === "passed" || p.status === "counted"); }); });
+      var timeUp = Date.parse(b.deadline) <= Date.now();
       var row2 = el("div", { class: "actions" });
-      var chk = el("button", { type: "button", class: "ghost", text: "Check results" });
-      chk.addEventListener("click", function () { act({ action: "check_results", bet_id: b.id }, chk); });
-      row2.appendChild(chk);
-      if (b.window_minutes === 2) { var end = el("button", { type: "button", class: "ghost small", text: "End now (test)" }); end.addEventListener("click", function () { act({ action: "end_now", bet_id: b.id }, end); }); row2.appendChild(end); }
+      row2.appendChild(on(el("button", { type: "button", class: bothDone || timeUp ? "" : "ghost" }, ic("flag"), "Check results"), "click", function (e) { act({ action: "check_results", bet_id: b.id }, e.currentTarget); }));
+      if (b.window_minutes === 2 && !timeUp) row2.appendChild(on(el("button", { type: "button", class: "ghost small", text: "End now (test)" }), "click", function (e) { act({ action: "end_now", bet_id: b.id }, e.currentTarget); }));
+      row2.appendChild(el("span", { class: "muted small", text: bothDone ? "You both proved it, so results are ready." : timeUp ? "Time's up, so results are ready." : "Results open when you both prove it or time runs out." }));
       card.appendChild(row2);
     }
     if (b.status === "results") card.appendChild(resultsPanel(b));
-    if (b.status === "settled") card.appendChild(el("div", { class: "panel" }, el("p", { class: "why", text: "Approved by " + name(b.approved_by) + ". " + (b.discord_message_id ? "Posted to Discord." : b.post_error ? "Not posted: " + b.post_error : "") }), el("p", { class: "why", text: b.result_text })));
-    if (b.status === "called_off") card.appendChild(el("div", { class: "panel" }, el("p", { class: "why", text: "Called off" + (b.approved_by ? " by " + name(b.approved_by) : "") + ": " + b.reject_reason + ". Stakes were refunded and nothing was posted." })));
+    if (b.status === "settled") card.appendChild(settledPanel(b));
+    if (b.status === "called_off") card.appendChild(el("div", { class: "panel" }, el("p", { class: "why",
+      text: "Called off" + (b.approved_by ? " by " + name(b.approved_by) : "") + ": " + b.reject_reason + ". Stakes were refunded and nothing was posted." })));
+    if (history) card.appendChild(on(el("button", { type: "button", class: "ghost small expand", text: compact ? "Show photos & progress" : "Hide details" }), "click", function () {
+      state.open[b.id] = !state.open[b.id]; renderBets();
+    }));
     return card;
   }
 
   function side(b, pid, proofs) {
     var done = proofs.some(function (p) { return p.status === "passed" || p.status === "counted"; });
-    var heldProof = proofs.find(function (p) { return p.status === "held"; });
-    var s = el("div", { class: "side" }, el("div", { class: "side-head" }, el("span", { class: "row" }, avatar(pid), name(pid)), done ? pill("passed") : heldProof ? pill("held") : el("span", { class: "muted small", text: proofs.length ? "Not proven yet" : "No photo yet" })));
-    proofs.forEach(function (p) {
-      var memo = el("details", { class: "memo" }, el("summary", { text: "What the AI looked at" }));
-      var ul = el("ul"); (p.agent_notes || []).concat(["Model: " + p.ai_model]).forEach(function (n) { ul.appendChild(el("li", { text: n })); }); memo.appendChild(ul);
-      var reasons = el("ul", { class: "reasons" }); (p.reasons || []).forEach(function (r) { reasons.appendChild(el("li", { text: r })); });
-      var pr = el("div", { class: "proof" }, el("div", { class: "row between" }, el("span", { class: "muted small", text: "Photo " + p.attempt }), pill(p.status)),
-        p.photo_url ? el("img", { src: p.photo_url, alt: "Proof photo " + p.attempt + " from " + name(pid), loading: "lazy" }) : null, reasons, memo);
-      if (p.status === "held" && b.status === "live" && me() !== pid && (me() === b.player_a || me() === b.player_b)) {
-        var yes = el("button", { type: "button", class: "small", text: "Count it" }), no = el("button", { type: "button", class: "ghost small", text: "Don't count" });
-        yes.addEventListener("click", function () { act({ action: "review_proof", bet_id: b.id, proof_id: p.id, decision: "count" }, yes); });
-        no.addEventListener("click", function () { act({ action: "review_proof", bet_id: b.id, proof_id: p.id, decision: "dont" }, no); });
-        pr.appendChild(el("div", { class: "actions" }, yes, no));
-      }
-      s.appendChild(pr);
-    });
-    if (b.status === "live" && me() === pid && !done && !heldProof && Date.parse(b.deadline) > Date.now()) s.appendChild(uploader(b));
+    var held = proofs.find(function (p) { return p.status === "held"; });
+    var s = el("div", { class: "side" + (done ? " won" : "") },
+      el("div", { class: "side-head" }, el("span", { class: "who" }, avatar(pid), name(pid) + (pid === me() ? " (you)" : "")),
+        done ? pill("passed") : held ? pill("held") : el("span", { class: "status-text", text: proofs.length ? proofs.length + " tried · not proven yet" : "No photo yet" })));
+    proofs.forEach(function (p) { s.appendChild(proofRow(b, pid, p)); });
+    if (b.status === "live" && me() === pid && !done && !held && Date.parse(b.deadline) > Date.now()) s.appendChild(uploader(b));
+    else if (b.status === "live" && !done && !held && pid !== me()) s.appendChild(el("p", { class: "hint-line" }, ic("clock"), "Waiting for " + name(pid) + "'s photo"));
     return s;
   }
 
+  function proofRow(b, pid, p) {
+    var memo = el("details", { class: "memo" }, el("summary", { text: "What the AI looked at" }));
+    var ul = el("ul"); (p.agent_notes || []).concat(["Model: " + p.ai_model]).forEach(function (n) { ul.appendChild(el("li", { text: n })); }); memo.appendChild(ul);
+    var reasons = el("ul", { class: "reasons" }); (p.reasons || []).forEach(function (r) { reasons.appendChild(el("li", { text: r })); });
+    var thumb = p.photo_url ? on(el("button", { type: "button", class: "thumb", "aria-label": "Open photo " + p.attempt }, el("img", { src: p.photo_url, alt: "Proof photo " + p.attempt + " from " + name(pid), loading: "lazy" })),
+      "click", function () { openPhoto(p.photo_url, name(pid) + " · photo " + p.attempt + " · " + (LABELS[p.status] || p.status)); }) : null;
+    var body = el("div", { class: "proof-body" }, el("div", { class: "row between" }, el("span", { class: "muted small", text: "Photo " + p.attempt + " · " + ago(p.created_at) }), pill(p.status)), reasons, memo);
+    if (p.status === "held" && b.status === "live" && me() !== pid && (me() === b.player_a || me() === b.player_b)) {
+      body.appendChild(el("p", { class: "hint-line" }, ic("alert"), "The AI wasn't sure. You decide:"));
+      body.appendChild(el("div", { class: "actions" },
+        on(el("button", { type: "button", class: "small" }, ic("check"), "Count it"), "click", function (e) { act({ action: "review_proof", bet_id: b.id, proof_id: p.id, decision: "count" }, e.currentTarget); }),
+        on(el("button", { type: "button", class: "ghost small" }, ic("x"), "Don't count"), "click", function (e) { act({ action: "review_proof", bet_id: b.id, proof_id: p.id, decision: "dont" }, e.currentTarget); })));
+    } else if (p.status === "held" && me() === pid) body.appendChild(el("p", { class: "hint-line" }, ic("clock"), "Waiting for " + name(other(pid)) + " to review it"));
+    return el("div", { class: "proof" + (thumb ? "" : " no-photo") }, thumb, body);
+  }
+
   function uploader(b) {
-    var file = el("input", { type: "file", accept: "image/*", capture: "environment", "aria-label": "Proof photo" });
-    var note = el("input", { type: "text", maxlength: "200", placeholder: "Note (optional)", "aria-label": "Note" });
-    var send = el("button", { type: "button", text: "Send proof" });
-    send.addEventListener("click", async function () {
-      if (!file.files[0]) { toast("Pick or take a photo first.", true); return; }
-      send.disabled = true; send.textContent = "Judging…";
-      try {
-        var img = await shrink(file.files[0]);
-        var r = await call("prove", { bet_id: b.id, player: me(), image: img.data, media_type: img.type, note: note.value });
-        toast(r.message, r.status !== "passed");
-        await load();
-      } catch (e) { toast(e.message, true); send.disabled = false; send.textContent = "Send proof"; }
-    });
-    return el("div", { class: "upload" }, el("label", null, "Your proof photo (show " + b.code_word + ")", file), note, send);
+    var box = el("div", { class: "upload" }), pend = state.pending[b.id];
+    if (!pend) {
+      var file = el("input", { type: "file", accept: "image/*", "aria-label": "Take or choose a proof photo" });
+      var drop = el("label", { class: "drop" }, ic("camera"), el("b", { text: "Take or choose your proof photo" }),
+        el("span", { class: "muted", text: "Show the goal done + " + b.code_word + " on paper" }), file);
+      on(file, "change", function () { if (file.files[0]) pick(b, file.files[0]); });
+      ["dragenter", "dragover"].forEach(function (t) { on(drop, t, function (e) { e.preventDefault(); drop.classList.add("drag"); }); });
+      ["dragleave", "drop"].forEach(function (t) { on(drop, t, function () { drop.classList.remove("drag"); }); });
+      on(drop, "drop", function (e) { e.preventDefault(); var f = e.dataTransfer.files[0]; if (f) pick(b, f); });
+      box.appendChild(drop);
+      return box;
+    }
+    var prev = el("div", { class: "preview" + (pend.judging ? " judging" : "") }, el("img", { src: pend.url, alt: "Your photo, not sent yet" }));
+    if (pend.judging) prev.appendChild(el("span", { class: "judging-label" }, el("span", { class: "spinner" }), "AI is judging your photo…"));
+    else prev.appendChild(on(el("button", { type: "button", class: "small swap", text: "Change" }), "click", function () { URL.revokeObjectURL(pend.url); delete state.pending[b.id]; renderBets(); }));
+    var note = el("input", { type: "text", maxlength: "200", placeholder: "Add a note (optional)", "aria-label": "Note" }); note.value = pend.note || "";
+    on(note, "input", function () { pend.note = note.value; });
+    var send = on(el("button", { type: "button" }, ic("send"), pend.judging ? "Judging…" : "Send proof"), "click", function () { sendProof(b, send); });
+    if (pend.judging) { send.disabled = true; note.disabled = true; }
+    box.appendChild(prev); box.appendChild(note); box.appendChild(send);
+    return box;
+  }
+  function pick(b, f) {
+    if (!/^image\//.test(f.type)) { toast("That isn't a photo.", "error"); return; }
+    state.pending[b.id] = { file: f, url: URL.createObjectURL(f), note: "" }; renderBets();
+  }
+  async function sendProof(b) {
+    var pend = state.pending[b.id]; if (!pend || pend.judging) return;
+    pend.judging = true; state.busy = true; renderBets();
+    try {
+      var img = await shrink(pend.file);
+      var r = await call("prove", { bet_id: b.id, player: me(), image: img.data, media_type: img.type, note: pend.note || "" });
+      URL.revokeObjectURL(pend.url); delete state.pending[b.id];
+      if (r.status === "passed") { toast("Passed. " + r.message, "good"); confetti(); }
+      else toast(r.message, r.status === "held" ? "" : "error");
+    } catch (e) { pend.judging = false; toast(e.message, "error"); }
+    state.busy = false; await load();
   }
 
   // Resize in the browser (max 1568 px, JPEG) so uploads are small and the AI reads them at full detail.
@@ -180,48 +429,95 @@
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
         resolve({ data: c.toDataURL("image/jpeg", 0.85).split(",")[1], type: "image/jpeg" });
       };
-      img.onerror = function () { reject(new Error("That file isn't a photo the browser can read.")); };
+      img.onerror = function () { reject(new Error("That file isn't a photo the browser can read (try a JPEG or PNG).")); };
       img.src = url;
     });
   }
 
+  function payoutRows(b) {
+    var p = b.proposal || {}, box = el("div", { class: "payouts" });
+    if (p.outcome === "both_missed") {
+      box.appendChild(el("div", { class: "payout" }, el("span", { class: "who" }, ic("refresh"), el("b", { text: "Rollover pot" }), " · next bet"), el("span", { class: "amt roll", text: "+" + p.total })));
+    } else (p.payouts || []).forEach(function (x) {
+      box.appendChild(el("div", { class: "payout" }, el("span", { class: "who" }, avatar(x.player), el("b", { text: name(x.player) }),
+        p.outcome === "one_won" ? " · wins the pot" : " · stake back"), el("span", { class: "amt up", text: "+" + x.credits })));
+    });
+    return box;
+  }
+  function headline(p) {
+    return p.outcome === "both_done" ? "You both proved it" : p.outcome === "one_won" ? name(p.payouts[0].player) + " wins" : "Nobody proved it";
+  }
+
   function resultsPanel(b) {
-    var p = b.proposal || {};
-    var can = (p.approver || []).indexOf(me()) >= 0;
-    var payout = p.outcome === "both_done" ? "Both proved it: " + p.payouts.map(function (x) { return name(x.player) + " +" + x.credits; }).join(", ") + " (stakes back)."
-      : p.outcome === "one_won" ? name(p.payouts[0].player) + " wins the pot: +" + p.total + " credits."
-      : "Neither proved it: the " + p.total + "-credit pot rolls over to the next bet.";
-    var panel = el("div", { class: "panel" }, el("div", { class: "row between" }, el("b", { text: "Results (drafted by code)" }), pill("results")),
-      el("p", { class: "why", text: payout + " Nothing moves until " + (p.approver || []).map(name).join(" or ") + " approves" + (p.outcome === "one_won" ? ", since they'd lose credits." : ".") }));
-    if (!can) { panel.appendChild(el("p", { class: "muted small", text: "Switch \"You are\" to " + (p.approver || []).map(name).join(" or ") + " to review." })); return panel; }
+    var p = b.proposal || {}, approvers = p.approver || [], can = approvers.indexOf(me()) >= 0;
+    var panel = el("div", { class: "panel results" },
+      el("div", { class: "panel-title" }, el("b", { text: headline(p) }), el("span", { class: "muted small", text: "Drafted by code" })),
+      payoutRows(b),
+      el("p", { class: "why", text: "Nothing moves until " + approvers.map(name).join(" or ") + " approves" + (p.outcome === "one_won" ? ", since they'd lose credits." : ".") }));
+    if (!can) {
+      panel.appendChild(el("p", { class: "waiting" }, el("span", { class: "spinner" }), "Waiting for " + approvers.map(name).join(" or ") + " to approve"));
+      panel.appendChild(el("div", { class: "post" }, el("div", { class: "post-head" }, ic("message"), "Will post to Discord"), b.result_text));
+      return panel;
+    }
     var text = el("textarea", { rows: "6", "aria-label": "Results message to post" }); text.value = b.result_text;
     var reason = el("input", { type: "text", placeholder: "Reason (needed to reject)", "aria-label": "Reason for rejecting" });
-    var ok = el("button", { type: "button", text: "Approve & settle" }), no = el("button", { type: "button", class: "ghost", text: "Reject" });
-    ok.addEventListener("click", function () { act({ action: "approve", bet_id: b.id, text: text.value }, ok); });
-    no.addEventListener("click", function () { act({ action: "reject", bet_id: b.id, reason: reason.value }, no); });
-    panel.appendChild(el("label", null, "Message posted to your Discord (you can edit it)", text));
-    panel.appendChild(reason);
-    panel.appendChild(el("div", { class: "actions" }, ok, no));
+    panel.appendChild(el("label", { class: "post-head" }, ic("message"), "Message for your Discord (you can edit it)"));
+    panel.appendChild(text);
+    panel.appendChild(el("div", { class: "actions" },
+      on(el("button", { type: "button" }, ic("check"), "Approve & settle"), "click", function (e) { act({ action: "approve", bet_id: b.id, text: text.value }, e.currentTarget); }),
+      reason,
+      on(el("button", { type: "button", class: "ghost" }, ic("x"), "Reject"), "click", function (e) { act({ action: "reject", bet_id: b.id, reason: reason.value }, e.currentTarget); })));
+    reason.style.flex = "1"; reason.style.minWidth = "180px";
     return panel;
+  }
+  function settledPanel(b) {
+    var p = b.proposal || {};
+    return el("div", { class: "panel done" },
+      el("div", { class: "panel-title" }, el("b", { text: headline(p) }), el("span", { class: "muted small", text: "Approved by " + name(b.approved_by) + (b.settled_at ? " · " + ago(b.settled_at) : "") })),
+      payoutRows(b),
+      el("div", { class: "post" }, el("div", { class: "post-head" }, ic("message"),
+        b.discord_message_id ? "Posted to Discord" : b.post_error ? "Not posted: " + b.post_error : "Discord"), b.result_text));
+  }
+
+  function openPhoto(src, cap) {
+    var d = $("lightbox"); $("lightboxImg").src = src; $("lightboxImg").alt = cap; $("lightboxCap").textContent = cap;
+    if (d.showModal) d.showModal(); else window.open(src, "_blank", "noopener");
   }
 
   function tick() {
     document.querySelectorAll(".clock[data-deadline]").forEach(function (c) {
-      var d = c.getAttribute("data-deadline"); if (d && c.textContent !== "Closed" && Date.parse(d)) c.textContent = left(d);
+      var d = c.getAttribute("data-deadline"), total = Number(c.getAttribute("data-total"));
+      c.textContent = left(d);
+      var bar = c.parentNode.querySelector(".bar"); if (!bar) return;
+      var pct = Math.max(0, Math.round(((Date.parse(d) - Date.now()) / total) * 100));
+      bar.firstChild.style.width = pct + "%"; bar.classList.toggle("low", pct < 20);
     });
   }
 
-  $("newBet").addEventListener("submit", function (e) {
+  // ---------- Wire up ----------
+  document.querySelectorAll("[data-icon]").forEach(function (n) { if (!n.firstChild) n.appendChild(icon(n.getAttribute("data-icon"))); });
+  on($("newBet"), "submit", function (e) {
     e.preventDefault();
-    act({ action: "create", friend: $("friend").value, goal: $("goal").value, stake: Number($("stake").value),
-      window_minutes: Number($("window").value), code_word: $("code").value }, $("createBtn")).then(function (r) { $("createBtn").disabled = false; if (r) { $("goal").value = ""; $("code").value = ""; } });
+    var goal = $("goal").value.trim();
+    if (goal.length < 3) { toast("Write a goal (at least 3 characters).", "error"); $("goal").focus(); return; }
+    act({ action: "create", friend: $("friend").value, goal: goal, stake: Number($("stake").value), window_minutes: state.windowMin, code_word: $("code").value.trim() }, $("createBtn"))
+      .then(function (r) {
+        $("createBtn").disabled = false;
+        if (r) { $("goal").value = ""; $("code").value = ""; state.tab = "active"; renderBets(); summary(); $("bets").scrollIntoView({ behavior: "smooth" }); }
+      });
   });
-  $("refresh").addEventListener("click", load);
-  $("reset").addEventListener("click", function () {
+  on($("tabActive"), "click", function () { state.tab = "active"; renderBets(); tick(); });
+  on($("tabDone"), "click", function () { state.tab = "done"; renderBets(); });
+  on($("refresh"), "click", function () { load().then(function () { toast("Up to date."); }); });
+  on($("reset"), "click", function () {
     var typed = window.prompt("Type RESET to delete every bet and give both players 100 credits again.");
     if (typed === "RESET") act({ action: "reset", confirm: "RESET" });
   });
+  on($("lightbox"), "click", function (e) { if (e.target === $("lightbox")) $("lightbox").close(); });
   setInterval(tick, 1000);
-  setInterval(function () { if (!document.hidden && !document.activeElement.matches("input, textarea, select")) load(); }, 10000);
+  setInterval(function () {
+    var a = document.activeElement;
+    if (!document.hidden && !state.busy && !(a && a.matches("input, textarea, select"))) load();
+  }, 8000);
   load();
 })();

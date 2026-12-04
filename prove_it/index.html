@@ -2,83 +2,177 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ProveIt · Bet your friend. Prove it.</title>
-<meta name="description" content="Bet a friend you'll hit your goal. Prove it with a photo. An AI judges the proof, and your friend approves every payout.">
+<meta name="description" content="Bet a friend you'll hit your goal. Prove it with a photo and a code word. An AI judges the proof, and your friend approves every payout.">
+<meta name="theme-color" content="#0b0b0a">
+<meta property="og:title" content="ProveIt · Bet your friend. Prove it.">
+<meta property="og:description" content="Friend bets settled by photo proof. AI judges the photo; your friend approves the payout.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23d4f25c'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='%2311140a' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
+<a class="skip" href="#bets">Skip to bets</a>
 <header class="top">
-  <a class="brand" href="./" aria-label="ProveIt home"><span class="mark" aria-hidden="true">✓</span>ProveIt</a>
-  <span class="badge">Demo credits · not real money</span>
+  <div class="top-inner">
+    <a class="brand" href="./" aria-label="ProveIt home"><span class="mark" aria-hidden="true">✓</span>ProveIt</a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#make">New bet</a>
+      <a href="#bets">Bets</a>
+    </nav>
+    <div class="me">
+      <span class="me-label">You are</span>
+      <div class="picker" id="picker" role="radiogroup" aria-label="You are"></div>
+    </div>
+  </div>
 </header>
 
 <main class="wrap">
   <section class="hero">
-    <p class="eyebrow">Friend bets, settled by proof</p>
-    <h1>Bet your friend.<br><em>Prove it.</em></h1>
-    <p class="lede">Make a goal with a friend and put credits on it. Send a photo with the bet's code word to prove you did it. An AI judges the photo, code settles the bet, and nothing moves until the friend who'd lose approves.</p>
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Friend bets, settled by proof</p>
+      <h1>Bet your friend.<br><em>Prove it.</em></h1>
+      <p class="lede">Put credits on a goal with a friend. Snap a photo with the bet's code word to prove you did it. An AI judges the photo, code settles the bet, and nothing moves until the friend who'd lose approves.</p>
+      <div class="hero-cta">
+        <a class="btn" href="#make">Make a bet</a>
+        <a class="btn ghost" href="#how">How it works</a>
+      </div>
+      <ul class="trust" aria-label="Rules">
+        <li><span data-icon="shield"></span>Your friend approves every payout</li>
+        <li><span data-icon="image"></span>Reused photos are caught</li>
+        <li><span data-icon="zap"></span>Judged in seconds</li>
+      </ul>
+    </div>
+    <figure class="polaroid" aria-label="Example of a proof photo">
+      <div class="photo">
+        <div class="bottle" aria-hidden="true"><span></span></div>
+        <div class="paper" aria-hidden="true">MANGO</div>
+        <div class="stamp" aria-hidden="true"><span data-icon="check"></span>Passed</div>
+      </div>
+      <figcaption>
+        <b>Finish a full water bottle</b>
+        <span>Example · empty bottle + the bet's code word</span>
+      </figcaption>
+    </figure>
   </section>
 
-  <section class="card who" aria-labelledby="whoTitle">
+  <section class="statbar" aria-label="ProveIt so far">
+    <div><b id="sBets">–</b><span>Bets made</span></div>
+    <div><b id="sPhotos">–</b><span>Photos judged</span></div>
+    <div><b id="sRate">–</b><span>Pass rate</span></div>
+    <div><b id="sPlay">–</b><span>Credits in play</span></div>
+  </section>
+
+  <section class="card board" aria-labelledby="boardTitle">
     <div class="row between">
-      <h2 id="whoTitle">You are</h2>
-      <div class="picker" id="picker" role="radiogroup" aria-label="You are"></div>
+      <h2 id="boardTitle">Head to head</h2>
+      <span class="muted small">Play credits · not real money</span>
     </div>
-    <ul class="wallets" id="wallets" aria-label="Credits"></ul>
+    <div class="versus" id="versus"></div>
   </section>
 
-  <section class="card" aria-labelledby="newTitle">
-    <h2 id="newTitle">New bet</h2>
-    <form id="newBet" class="form">
-      <label class="full">Goal
-        <input id="goal" maxlength="120" required placeholder="e.g. Finish a full water bottle" value="">
-      </label>
-      <label>Against
-        <select id="friend"></select>
-      </label>
-      <label>Stake (credits each)
-        <input id="stake" type="number" min="1" max="100" step="1" value="10" required>
-      </label>
-      <label>Time to prove it
-        <select id="window">
-          <option value="2">2 minutes (test)</option>
-          <option value="60">1 hour</option>
-          <option value="720">12 hours</option>
-          <option value="1440" selected>24 hours</option>
-          <option value="2880">48 hours</option>
-        </select>
-      </label>
-      <label>Code word <span class="muted">(optional)</span>
-        <input id="code" maxlength="12" placeholder="Random if empty" autocomplete="off">
-      </label>
-      <div class="full row end"><button type="submit" id="createBtn">Create bet &amp; stake</button></div>
-    </form>
-    <p class="hint">Your stake is held when you create the bet. The clock starts when your friend accepts and stakes too. If you both miss, the pot rolls over to your next bet.</p>
+  <section class="how" id="how" aria-labelledby="howTitle">
+    <h2 id="howTitle" class="section-title">How it works</h2>
+    <ol class="steps">
+      <li><span class="num">1</span><h3>Make the bet</h3><p>Pick a goal, a stake and a deadline. Your friend accepts and stakes the same. The clock starts.</p></li>
+      <li><span class="num">2</span><h3>Prove it</h3><p>Take a photo that shows the goal done <em>and</em> the bet's code word on paper. The AI judges it in seconds.</p></li>
+      <li><span class="num">3</span><h3>Settle it</h3><p>Code drafts the payout. The friend who'd lose credits approves it, and the result posts to your Discord.</p></li>
+    </ol>
+    <div class="rules">
+      <div><span class="rule-ic ok" data-icon="check"></span><b>Both prove it</b><span>Everyone gets their stake back</span></div>
+      <div><span class="rule-ic win" data-icon="award"></span><b>One proves it</b><span>They win the whole pot</span></div>
+      <div><span class="rule-ic roll" data-icon="refresh"></span><b>Nobody does</b><span>The pot rolls over to your next bet</span></div>
+    </div>
   </section>
 
-  <section aria-labelledby="betsTitle">
+  <div class="grid">
+    <section class="card make" id="make" aria-labelledby="newTitle">
+      <h2 id="newTitle">New bet</h2>
+      <form id="newBet" class="form" novalidate>
+        <div class="full">
+          <label for="goal">The goal</label>
+          <input id="goal" maxlength="120" required placeholder="What will you both do?" autocomplete="off">
+          <div class="chips" id="goalChips" aria-label="Goal ideas"></div>
+        </div>
+        <div>
+          <label for="friend">Against</label>
+          <select id="friend"></select>
+        </div>
+        <div>
+          <label for="stake">Stake (credits each)</label>
+          <div class="stake">
+            <input id="stake" type="number" min="1" max="100" step="1" value="10" required inputmode="numeric">
+            <div class="seg small" id="stakeChips"></div>
+          </div>
+        </div>
+        <div class="full">
+          <span class="label" id="winLabel">Time to prove it</span>
+          <div class="seg" id="windowSeg" role="radiogroup" aria-labelledby="winLabel"></div>
+        </div>
+        <div class="full">
+          <label for="code">Code word <span class="muted">(must be in the photo)</span></label>
+          <div class="codeinput">
+            <input id="code" maxlength="12" placeholder="Random if empty" autocomplete="off" spellcheck="false">
+            <button type="button" class="icon-btn" id="dice" aria-label="Pick a random code word" title="Random code word"><span data-icon="shuffle"></span></button>
+          </div>
+        </div>
+        <div class="full summary" id="summary" aria-live="polite"></div>
+        <div class="full row end"><button type="submit" id="createBtn">Create bet &amp; stake</button></div>
+      </form>
+    </section>
+
+    <aside class="card feed" aria-labelledby="feedTitle">
+      <div class="row between">
+        <h2 id="feedTitle">Activity</h2>
+        <span class="live"><span class="dot" aria-hidden="true"></span>Live</span>
+      </div>
+      <ol class="events" id="events"></ol>
+    </aside>
+  </div>
+
+  <section id="bets" class="bets-section" aria-labelledby="betsTitle">
     <div class="row between section-head">
-      <h2 id="betsTitle">Bets</h2>
-      <button class="ghost small" id="refresh" type="button">Refresh</button>
+      <h2 id="betsTitle" class="section-title">Bets</h2>
+      <div class="row">
+        <div class="tabs" role="tablist" aria-label="Bets">
+          <button type="button" role="tab" id="tabActive" aria-selected="true">Active <span class="count" id="nActive">0</span></button>
+          <button type="button" role="tab" id="tabDone" aria-selected="false">History <span class="count" id="nDone">0</span></button>
+        </div>
+        <button class="icon-btn" id="refresh" type="button" aria-label="Refresh" title="Refresh"><span data-icon="refresh"></span></button>
+      </div>
     </div>
-    <div id="bets" class="bets"></div>
+    <div id="betsList" class="bets"></div>
   </section>
 
   <section class="card tools" aria-labelledby="toolsTitle">
-    <h2 id="toolsTitle">Demo tools</h2>
-    <p class="muted">Reset deletes every bet and photo record and gives each player 100 credits again (for running the test cases).</p>
+    <div>
+      <h2 id="toolsTitle">Demo tools</h2>
+      <p class="muted small">Reset deletes every bet and photo record and gives each player 100 credits again (used before the test cases).</p>
+    </div>
     <button class="danger small" id="reset" type="button">Reset the demo…</button>
   </section>
 </main>
 
+<footer class="foot">
+  <div><b>ProveIt</b> · BUS 4498 Final Build · Christian &amp; Theo</div>
+  <div class="muted">Photos judged by Claude Haiku 5.5 with the <code>judge-proof</code> Skill · Results post to Discord after approval · Play credits only</div>
+</footer>
+
+<dialog class="lightbox" id="lightbox" aria-label="Proof photo">
+  <form method="dialog"><button class="icon-btn close" aria-label="Close"><span data-icon="x"></span></button></form>
+  <img id="lightboxImg" alt="">
+  <p id="lightboxCap" class="muted small"></p>
+</dialog>
+
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div class="confetti" id="confetti" aria-hidden="true"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-<script src="config.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="config.js?v=1"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
