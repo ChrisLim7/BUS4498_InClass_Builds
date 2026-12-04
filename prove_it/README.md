@@ -25,6 +25,7 @@ Time windows: 2 minutes (test), 1, 12, 24 or 48 hours. The code word (random, or
 
 ## How it's built
 - `index.html`, `style.css`, `app.js`, `config.js`: the website (GitHub Pages). It only reads the database; every change goes through the two functions.
+- **Bet log** (`pi_log`): every finished app bet is copied in by a database trigger when it settles or is called off, and past bets can be added by hand from the page (insert-only; no edits or deletes from the page). Demo resets don't touch it. Levels, XP (+20 per goal proven, +30 per bet won), streaks and badges are computed from this log.
 - `supabase/functions/prove/`: judges one photo. Code checks first (bet is live, deadline, size, reused photo), then one Claude call with structured JSON output, then code makes the final call: a pass needs the AI's pass **and** the code word **and** no fake or trick flags. The intro and the Skill are prompt-cached.
 - `supabase/functions/bets/`: create, accept, end now (test bets), review a held photo, check results, approve (writes the ledger, posts to Discord) or reject (refunds), reset.
 - `supabase/migrations/`: tables `pi_players`, `pi_bets`, `pi_proofs`, `pi_ledger`, `pi_runs` (every AI call's tokens, time and cost) and the photo bucket.

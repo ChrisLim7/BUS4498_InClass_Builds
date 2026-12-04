@@ -18,7 +18,7 @@
     ["Read 10 pages", "book"], ["Hit the gym", "activity"], ["Make your bed", "moon"],
   ];
   var WORDS = ["MANGO", "TIGER", "COMET", "PANDA", "MAPLE", "ROCKET", "LEMON", "OTTER", "CEDAR", "BISON"];
-  var state = { players: [], bets: [], proofs: [], ledger: [], tab: "active", windowMin: 1440, open: {}, pending: {}, busy: false };
+  var state = { players: [], bets: [], proofs: [], ledger: [], log: [], logOk: true, logFilter: "all", tab: "active", windowMin: 1440, open: {}, pending: {}, busy: false };
 
   // ---------- Icons (inline SVG, stroke style) ----------
   var ICONS = {
@@ -36,6 +36,10 @@
     shield: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"], image: ["M3 3h18v18H3z", "c8.5,8.5,1.5", "M21 15l-5-5L5 21"],
     users: ["M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2", "c9,7,4", "M23 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
     flag: ["M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z", "M4 22v-7"], target: ["c12,12,10", "c12,12,6", "c12,12,2"],
+    flame: ["M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"],
+    star: ["M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"],
+    trophy: ["M6 9H4.5a2.5 2.5 0 0 1 0-5H6", "M18 9h1.5a2.5 2.5 0 0 0 0-5H18", "M4 22h16", "M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22", "M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22", "M18 2H6v7a6 6 0 0 0 12 0V2z"],
+    lock: ["M5 11h14v10H5z", "M7 11V7a5 5 0 0 1 10 0v4"], list: ["M8 6h13", "M8 12h13", "M8 18h13", "M3 6h.01", "M3 12h.01", "M3 18h.01"],
   };
   function icon(name) {
     var NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
@@ -140,15 +144,17 @@
       sb.from("pi_bets").select("*").order("created_at", { ascending: false }).limit(60),
       sb.from("pi_proofs").select("*").order("created_at"),
       sb.from("pi_ledger").select("player_id, pair, amount, kind, created_at"),
+      sb.from("pi_log").select("*").order("bet_date", { ascending: false }).order("id", { ascending: false }).limit(300),
     ]);
     if (r[0].error) { toast("Couldn't load the bets. Check your connection.", "error"); return; }
     state.players = r[0].data || []; state.bets = r[1].data || []; state.proofs = r[2].data || []; state.ledger = r[3].data || [];
+    state.logOk = !r[4].error; state.log = r[4].data || [];
     render();
   }
 
   // ---------- Render: top of page ----------
   function render() {
-    renderPicker(); renderStats(); renderBoard(); renderBuilder(); renderFeed(); renderBets(); tick();
+    renderPicker(); renderStats(); renderBoard(); renderBuilder(); renderFeed(); renderBets(); renderLog(); tick();
   }
   function renderPicker() {
     var picker = $("picker"); picker.textContent = "";
@@ -166,34 +172,110 @@
     $("sBets").textContent = state.bets.length; $("sPhotos").textContent = judged;
     $("sRate").textContent = judged ? Math.round((good / judged) * 100) + "%" : "–"; $("sPlay").textContent = inPlay;
   }
-  function recordOf(id) {
-    var wins = 0;
-    state.bets.forEach(function (b) {
-      var p = b.proposal;
-      if (b.status === "settled" && p && p.outcome === "one_won" && p.payouts && p.payouts[0] && p.payouts[0].player === id) wins++;
+  // ---------- Game layer: XP, levels, streaks, badges (all from the permanent bet log) ----------
+  function provedIn(row, id) {
+    if (row.player_a !== id && row.player_b !== id) return null;
+    var flag = row.player_a === id ? row.a_proved : row.b_proved;
+    if (flag === true || flag === false) return flag;
+    return row.outcome === "both_done" || (row.outcome === "one_won" && row.winner === id);
+  }
+  function gameOf(id) {
+    var rows = state.log.filter(function (r) { return r.outcome !== "called_off" && (r.player_a === id || r.player_b === id); });
+    var chron = rows.slice().sort(function (x, y) { return (x.bet_date < y.bet_date ? -1 : x.bet_date > y.bet_date ? 1 : x.id - y.id); });
+    var proven = 0, wins = 0, losses = 0, streak = 0, best = 0;
+    chron.forEach(function (r) {
+      var ok = provedIn(r, id);
+      if (ok) { proven++; streak++; best = Math.max(best, streak); } else streak = 0;
+      if (r.outcome === "one_won") { if (r.winner === id) wins++; else losses++; }
     });
-    var proven = state.proofs.filter(function (p) { return p.player_id === id && (p.status === "passed" || p.status === "counted"); }).length;
-    var photos = state.proofs.filter(function (p) { return p.player_id === id; }).length;
-    return { wins: wins, proven: proven, photos: photos };
+    var xp = proven * 20 + wins * 30;
+    var badges = [
+      ["First proof", "check", proven >= 1, "Prove one goal"], ["Hat trick", "flame", best >= 3, "Prove 3 bets in a row"],
+      ["Winner", "trophy", wins >= 1, "Win a bet"], ["Iron will", "star", proven >= 5, "Prove 5 goals"],
+    ];
+    return { proven: proven, wins: wins, losses: losses, streak: streak, best: best, played: chron.length, xp: xp,
+      level: Math.floor(xp / 100) + 1, into: xp % 100, badges: badges };
   }
   function renderBoard() {
     var v = $("versus"); v.textContent = "";
     var ps = state.players.slice(0, 2);
     function card(p) {
-      var bal = balance(p.id), d = bal - START, rec = recordOf(p.id);
-      return el("div", { class: "player" + (p.id === me() ? " is-me" : "") },
-        el("div", { class: "player-head" }, avatar(p.id, true), el("b", { text: p.name })),
+      var bal = balance(p.id), d = bal - START, g = gameOf(p.id);
+      var badgeRow = el("ul", { class: "badges", "aria-label": "Badges" });
+      g.badges.forEach(function (x) {
+        badgeRow.appendChild(el("li", { class: x[2] ? "got" : "", title: x[2] ? x[0] : "Locked: " + x[3] }, ic(x[2] ? x[1] : "lock"), x[0]));
+      });
+      return el("div", { class: "player" + (p.id === me() ? " is-me" : ""), style: "--c:" + (COLORS[p.id] || "#888") },
+        el("div", { class: "player-head" },
+          el("div", { class: "ring sm", style: "--p:" + (g.into / 100).toFixed(2) }, el("span", { text: p.name.charAt(0) })),
+          el("div", null, el("b", { text: p.name }), el("span", { class: "lvl", text: "Level " + g.level + " · " + g.xp + " XP" })),
+          g.streak ? el("span", { class: "streak", title: "Bets proven in a row" }, ic("flame"), String(g.streak)) : null),
+        el("div", { class: "xp", "aria-label": g.into + " of 100 XP to level " + (g.level + 1) }, el("i", { style: "width:" + g.into + "%" })),
         el("div", null, el("span", { class: "credits", text: String(bal) }, el("small", { text: "credits" })),
           d ? el("span", { class: "delta " + (d > 0 ? "up" : "down"), text: (d > 0 ? "+" : "") + d }) : null),
         el("div", { class: "pstats" },
-          el("div", null, el("b", { text: String(rec.wins) }), el("span", { text: "Bets won" })),
-          el("div", null, el("b", { text: String(rec.proven) }), el("span", { text: "Goals proven" })),
-          el("div", null, el("b", { text: String(rec.photos) }), el("span", { text: "Photos sent" }))));
+          el("div", null, el("b", { text: g.wins + "–" + g.losses }), el("span", { text: "Won–lost" })),
+          el("div", null, el("b", { text: String(g.proven) }), el("span", { text: "Goals proven" })),
+          el("div", null, el("b", { text: String(g.best) }), el("span", { text: "Best streak" }))),
+        badgeRow);
     }
     if (ps[0]) v.appendChild(card(ps[0]));
     v.appendChild(el("div", { class: "pot" }, el("span", { class: "vs", text: "vs" }),
       el("div", { class: "pot-box" }, el("b", { text: String(Math.max(0, pairPot())) }), el("span", { text: "Rollover pot" }))));
     if (ps[1]) v.appendChild(card(ps[1]));
+    if (ps.length === 2) {
+      var a = gameOf(ps[0].id), b = gameOf(ps[1].id), line = $("rivalLine");
+      line.textContent = !a.played ? "No finished bets yet. Make the first one." :
+        a.wins === b.wins ? "All square at " + a.wins + "–" + b.wins + " in bets won · " + a.played + " finished" :
+        (a.wins > b.wins ? ps[0].name : ps[1].name) + " leads " + Math.max(a.wins, b.wins) + "–" + Math.min(a.wins, b.wins) + " in bets won · " + a.played + " finished";
+    }
+  }
+
+  // ---------- Bet log (permanent) ----------
+  var OUTCOME = { both_done: ["Both did it", "pass"], one_won: ["won", "win"], both_missed: ["Nobody did it", "roll"], called_off: ["Called off", "off"] };
+  function outcomeText(r) { return r.outcome === "one_won" ? name(r.winner) + " won" : OUTCOME[r.outcome][0]; }
+  var logReady = false;
+  function renderLog() {
+    if (!logReady) {
+      logReady = true;
+      var seg = $("logFilter");
+      [["all", "All"], ["app", "In app"], ["manual", "Added by hand"]].forEach(function (f) {
+        seg.appendChild(on(el("button", { type: "button", role: "radio", "data-f": f[0], text: f[1] }), "click", function () { state.logFilter = f[0]; renderLog(); }));
+      });
+      $("lgDate").value = new Date().toLocaleDateString("en-CA");
+      $("lgDate").max = new Date().toLocaleDateString("en-CA");
+    }
+    var sel = $("lgOutcome"), keep = sel.value, mine = me(), them = other(mine);
+    sel.textContent = "";
+    [["one_won:" + mine, "I won (" + name(mine) + ")"], ["one_won:" + them, name(them) + " won"], ["both_done", "We both did it"], ["both_missed", "Neither of us did it"], ["called_off", "Called off"]]
+      .forEach(function (o) { sel.appendChild(el("option", { value: o[0], text: o[1] })); });
+    if (keep && Array.prototype.some.call(sel.options, function (o) { return o.value === keep; })) sel.value = keep;
+
+    Array.prototype.forEach.call($("logFilter").children, function (b) { b.setAttribute("aria-checked", String(b.getAttribute("data-f") === state.logFilter)); });
+    var rows = state.log.filter(function (r) { return state.logFilter === "all" || r.source === state.logFilter; });
+    var sum = $("logSum"); sum.textContent = "";
+    var all = state.log.filter(function (r) { return r.outcome !== "called_off"; });
+    var stakes = all.reduce(function (t, r) { return t + (r.pot || r.stake * 2); }, 0);
+    [[String(state.log.length), "Bets logged"]].concat(state.players.slice(0, 2).map(function (p) {
+      return [String(all.filter(function (r) { return r.outcome === "one_won" && r.winner === p.id; }).length), p.name + " wins"];
+    })).concat([[String(all.filter(function (r) { return r.outcome === "both_done"; }).length), "Both did it"], [String(stakes), "Credits bet in total"]])
+      .forEach(function (x) { sum.appendChild(el("div", null, el("b", { text: x[0] }), el("span", { text: x[1] }))); });
+
+    var list = $("logList"); list.textContent = "";
+    if (!state.logOk) { list.appendChild(el("li", { class: "log-empty" }, ic("alert"), "The bet log isn't connected yet.")); return; }
+    if (!rows.length) { list.appendChild(el("li", { class: "log-empty" }, ic("list"), state.log.length ? "Nothing in this filter." : "No bets logged yet. Finish a bet or add a past one.")); return; }
+    rows.forEach(function (r) {
+      var o = OUTCOME[r.outcome] || ["", ""], dt = new Date(r.bet_date + "T12:00:00");
+      list.appendChild(el("li", { class: "log-row" },
+        el("div", { class: "log-date" }, el("b", { text: String(dt.getDate()) }), el("span", { text: dt.toLocaleDateString([], { month: "short" }) })),
+        el("div", { class: "log-main" },
+          el("b", null, ic(goalIcon(r.goal), "log-ic"), r.goal),
+          el("span", { class: "muted small" }, el("span", { class: "stack" }, avatar(r.player_a), avatar(r.player_b)),
+            name(r.player_a) + " vs " + name(r.player_b) + " · " + r.stake + " each" + (r.note ? " · " + r.note : ""))),
+        el("div", { class: "log-end" },
+          el("span", { class: "out " + o[1] }, r.outcome === "one_won" ? avatar(r.winner) : null, outcomeText(r)),
+          el("span", { class: "src", text: r.source === "app" ? "In app · pot " + r.pot : "Added by hand" }))));
+    });
   }
 
   // ---------- New bet builder ----------
@@ -505,6 +587,22 @@
         $("createBtn").disabled = false;
         if (r) { $("goal").value = ""; $("code").value = ""; state.tab = "active"; renderBets(); summary(); $("bets").scrollIntoView({ behavior: "smooth" }); }
       });
+  });
+  on($("logForm"), "submit", async function (e) {
+    e.preventDefault();
+    var goal = $("lgGoal").value.trim(), stake = Math.floor(Number($("lgStake").value));
+    if (goal.length < 3) { toast("Write the goal (at least 3 characters).", "error"); $("lgGoal").focus(); return; }
+    if (!(stake >= 0 && stake <= 1000)) { toast("Stake must be 0 to 1000.", "error"); return; }
+    if (!$("lgDate").value) { toast("Pick the date of the bet.", "error"); return; }
+    var oc = $("lgOutcome").value.split(":"), mine = me(), them = other(mine);
+    var row = { source: "manual", bet_date: $("lgDate").value, player_a: mine, player_b: them, goal: goal, stake: stake, pot: stake * 2,
+      outcome: oc[0], winner: oc[1] || null, note: $("lgNote").value.trim() };
+    var btn = $("lgBtn"); btn.disabled = true;
+    var res = await sb.from("pi_log").insert(row);
+    btn.disabled = false;
+    if (res.error) { toast("Couldn't save it: " + res.error.message, "error"); return; }
+    $("lgGoal").value = ""; $("lgNote").value = "";
+    toast("Added to the bet log.", "good"); state.logFilter = "all"; await load();
   });
   on($("tabActive"), "click", function () { state.tab = "active"; renderBets(); tick(); });
   on($("tabDone"), "click", function () { state.tab = "done"; renderBets(); });

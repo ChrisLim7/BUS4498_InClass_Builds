@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <a class="skip" href="#bets">Skip to bets</a>
@@ -23,6 +23,7 @@
       <a href="#how">How it works</a>
       <a href="#make">New bet</a>
       <a href="#bets">Bets</a>
+      <a href="#log">Bet log</a>
     </nav>
     <div class="me">
       <span class="me-label">You are</span>
@@ -47,17 +48,24 @@
         <li><span data-icon="zap"></span>Judged in seconds</li>
       </ul>
     </div>
-    <figure class="polaroid" aria-label="Example of a proof photo">
-      <div class="photo">
-        <div class="bottle" aria-hidden="true"><span></span></div>
-        <div class="paper" aria-hidden="true">MANGO</div>
-        <div class="stamp" aria-hidden="true"><span data-icon="check"></span>Passed</div>
+    <div class="arena" aria-label="Example of a live bet card">
+      <div class="arena-card">
+        <div class="arena-top"><span class="live-chip"><span class="dot" aria-hidden="true"></span>Live bet</span><span class="arena-tag">Example</span></div>
+        <div class="arena-duel">
+          <div class="fighter"><div class="ring" style="--p:.72;--c:#d4f25c"><span>C</span></div><b>Christian</b><small><span data-icon="flame"></span>3 in a row</small></div>
+          <div class="arena-vs">VS</div>
+          <div class="fighter"><div class="ring" style="--p:.45;--c:#8fc8ff"><span>T</span></div><b>Theo</b><small><span data-icon="flame"></span>1 in a row</small></div>
+        </div>
+        <div class="arena-goal"><span class="arena-ic" data-icon="droplet"></span><div><b>Finish a full water bottle</b><small>Write the code word on paper in the photo</small></div></div>
+        <div class="arena-foot">
+          <div class="arena-code"><small>Code word</small><b>MANGO</b></div>
+          <div class="arena-pot"><small>Pot</small><b>20</b></div>
+          <div class="arena-clock"><small>Left</small><b>23h 41m</b></div>
+        </div>
       </div>
-      <figcaption>
-        <b>Finish a full water bottle</b>
-        <span>Example · empty bottle + the bet's code word</span>
-      </figcaption>
-    </figure>
+      <div class="floaty f1" aria-hidden="true"><span data-icon="check"></span>Proof passed</div>
+      <div class="floaty f2" aria-hidden="true"><span data-icon="star"></span>+50 XP</div>
+    </div>
   </section>
 
   <section class="statbar" aria-label="ProveIt so far">
@@ -69,8 +77,8 @@
 
   <section class="card board" aria-labelledby="boardTitle">
     <div class="row between">
-      <h2 id="boardTitle">Head to head</h2>
-      <span class="muted small">Play credits · not real money</span>
+      <div><h2 id="boardTitle">The rivalry</h2><p class="muted small" id="rivalLine">Play credits · not real money</p></div>
+      <span class="muted small">XP: +20 per goal proven, +30 per bet won</span>
     </div>
     <div class="versus" id="versus"></div>
   </section>
@@ -148,6 +156,30 @@
     <div id="betsList" class="bets"></div>
   </section>
 
+  <section id="log" class="log-section" aria-labelledby="logTitle">
+    <div class="row between section-head">
+      <div>
+        <h2 id="logTitle" class="section-title">Bet log</h2>
+        <p class="muted small">Every bet you two have finished, kept for good. Demo resets don't erase it.</p>
+      </div>
+      <div class="seg small" id="logFilter" role="radiogroup" aria-label="Show"></div>
+    </div>
+    <div class="log-sum" id="logSum"></div>
+    <div class="log-grid">
+      <div class="card log-list-card"><ol class="log-list" id="logList"></ol></div>
+      <form class="card form log-form" id="logForm" novalidate>
+        <h3 class="full">Add a past bet</h3>
+        <p class="full muted small">For bets you made before ProveIt. Saved to the log as "added by hand"; it doesn't move credits.</p>
+        <div><label for="lgDate">Date</label><input id="lgDate" type="date" required></div>
+        <div><label for="lgStake">Stake (each)</label><input id="lgStake" type="number" min="0" max="1000" value="10" inputmode="numeric" required></div>
+        <div class="full"><label for="lgGoal">Goal</label><input id="lgGoal" maxlength="120" placeholder="e.g. Gym 4 times this week" autocomplete="off" required></div>
+        <div class="full"><label for="lgOutcome">How it ended</label><select id="lgOutcome"></select></div>
+        <div class="full"><label for="lgNote">Note <span class="muted">(optional)</span></label><input id="lgNote" maxlength="200" placeholder="Anything to remember" autocomplete="off"></div>
+        <div class="full row end"><button type="submit" id="lgBtn">Add to the log</button></div>
+      </form>
+    </div>
+  </section>
+
   <section class="card tools" aria-labelledby="toolsTitle">
     <div>
       <h2 id="toolsTitle">Demo tools</h2>
@@ -173,6 +205,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
