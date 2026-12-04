@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ProveIt · Bet your friend. Prove it.</title>
 <meta name="description" content="Bet a friend you'll hit your goal. Prove it with a photo and a code word. An AI judges the proof, and your friend approves every payout.">
-<meta name="theme-color" content="#0b0b0a">
+<meta name="theme-color" content="#fbf8f3">
 <meta property="og:title" content="ProveIt · Bet your friend. Prove it.">
 <meta property="og:description" content="Friend bets settled by photo proof. AI judges the photo; your friend approves the payout.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23d4f25c'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='%2311140a' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%236d5dfc'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='%230c1220' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=11">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 <div class="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -50,14 +50,28 @@
       </ul>
     </div>
     <div class="arena" aria-label="Example of a live bet card">
+      <svg class="hud-rings" viewBox="0 0 400 400" aria-hidden="true">
+        <defs>
+          <radialGradient id="hudGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#6d5dfc" stop-opacity=".22"/><stop offset=".6" stop-color="#ff8a5c" stop-opacity=".06"/><stop offset="1" stop-color="#0c1220" stop-opacity="0"/></radialGradient>
+        </defs>
+        <circle cx="200" cy="200" r="198" fill="url(#hudGlow)"/>
+        <g class="r r1"><circle cx="200" cy="200" r="188" fill="none" stroke="#6d5dfc" stroke-opacity=".18" stroke-width="1"/>
+          <circle cx="200" cy="200" r="188" fill="none" stroke="#6d5dfc" stroke-width="3" stroke-dasharray="120 260 40 400 70 291" stroke-linecap="round" stroke-opacity=".75"/></g>
+        <g class="r r2"><circle cx="200" cy="200" r="168" fill="none" stroke="#6d5dfc" stroke-opacity=".5" stroke-width="6" stroke-dasharray="1.5 6.3"/></g>
+        <g class="r r3"><circle cx="200" cy="200" r="148" fill="none" stroke="#7499dd" stroke-width="10" stroke-dasharray="180 90 60 135 40 425" stroke-opacity=".55"/>
+          <circle cx="200" cy="200" r="148" fill="none" stroke="#6d5dfc" stroke-opacity=".12" stroke-width="1"/></g>
+        <g class="r r4"><circle cx="200" cy="200" r="126" fill="none" stroke="#ff8a5c" stroke-width="2" stroke-dasharray="60 20 8 20 140 20 8 20 300 196" stroke-opacity=".7"/></g>
+        <g class="r r5"><circle cx="200" cy="200" r="108" fill="none" stroke="#6d5dfc" stroke-width="1.5" stroke-dasharray="3 9" stroke-opacity=".6"/></g>
+        <g stroke="#6d5dfc" stroke-opacity=".28" stroke-width="1"><path d="M200 4v40M200 356v40M4 200h40M356 200h40M61 61l24 24M315 315l24 24M339 61l-24 24M85 315l-24 24"/></g>
+      </svg>
       <div class="arena-card">
         <div class="arena-top"><span class="live-chip"><span class="dot" aria-hidden="true"></span>Live bet</span><span class="arena-tag">Example</span></div>
         <div class="arena-duel">
-          <div class="fighter"><div class="ring" style="--p:.72;--c:#d4f25c"><span>C</span></div><b>Christian</b><small><span data-icon="flame"></span>3 in a row</small></div>
+          <div class="fighter"><div class="ring" style="--p:.72;--c:#6d5dfc"><span>C</span></div><b>Christian</b><small><span data-icon="flame"></span>3 in a row</small></div>
           <div class="arena-vs">VS</div>
-          <div class="fighter"><div class="ring" style="--p:.45;--c:#8fc8ff"><span>T</span></div><b>Theo</b><small><span data-icon="flame"></span>1 in a row</small></div>
+          <div class="fighter"><div class="ring" style="--p:.45;--c:#ff8a5c"><span>T</span></div><b>Theo</b><small><span data-icon="flame"></span>1 in a row</small></div>
         </div>
-        <div class="arena-goal"><span class="arena-ic" data-icon="droplet"></span><div><b>Finish a full water bottle</b><small>Write the code word on paper in the photo</small></div></div>
+        <div class="arena-goal"><span class="arena-ic glyph" style="--gc:#2f8fd8" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="12.5" y="5" width="15" height="30" rx="5"/><g class="g-fill"><path d="M12.5 19c2.5-1.6 5-1.6 7.5 0s5 1.6 7.5 0V30a5 5 0 0 1-5 5h-5a5 5 0 0 1-5-5z" fill="currentColor" fill-opacity=".2" stroke="none"/><path d="M12.5 19c2.5-1.6 5-1.6 7.5 0s5 1.6 7.5 0"/></g><path d="M31 11h2.5M31 17h2.5M31 23h2.5M31 29h2.5" stroke-opacity=".45"/></svg></span><div><b>Finish a full water bottle</b><small>Write the code word on paper in the photo</small></div></div>
         <div class="arena-foot">
           <div class="arena-code"><small>Code word</small><b>MANGO</b></div>
           <div class="arena-pot"><small>Pot</small><b>20</b></div>
@@ -208,6 +222,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

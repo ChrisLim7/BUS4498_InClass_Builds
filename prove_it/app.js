@@ -7,7 +7,7 @@
   var sb = window.supabase.createClient(CFG.supabaseUrl, CFG.publishableKey);
   var FN = CFG.supabaseUrl + "/functions/v1/";
   var START = 100;
-  var COLORS = { CHRISTIAN: "#d4f25c", THEO: "#8fc8ff" };
+  var COLORS = { CHRISTIAN: "#6d5dfc", THEO: "#ff8a5c" };
   var LABELS = {
     waiting_friend: "Waiting for friend", live: "Live", results: "Needs approval", settled: "Settled", called_off: "Called off",
     passed: "Passed", failed: "Failed", held: "Held for friend", counted: "Counted by friend", not_counted: "Not counted", reused: "Reused photo",
@@ -54,9 +54,26 @@
     });
     return s;
   }
+  // Goal glyphs: tiny line drawings of what proving each goal looks like (a fill line, a route, tally marks), not icons.
+  var GLYPHS = {
+    droplet: '<rect x="12.5" y="5" width="15" height="30" rx="5"/><g class="g-fill"><path d="M12.5 19c2.5-1.6 5-1.6 7.5 0s5 1.6 7.5 0V30a5 5 0 0 1-5 5h-5a5 5 0 0 1-5-5z" fill="currentColor" fill-opacity=".2" stroke="none"/><path d="M12.5 19c2.5-1.6 5-1.6 7.5 0s5 1.6 7.5 0"/></g><path d="M31 11h2.5M31 17h2.5M31 23h2.5M31 29h2.5" stroke-opacity=".45"/>',
+    coffee: '<circle cx="20" cy="20" r="13" pathLength="30" stroke-dasharray="9 1" stroke-opacity=".28" transform="rotate(-84 20 20)"/><circle cx="20" cy="20" r="13" pathLength="30" stroke-dasharray="9 1 9 11" stroke-width="3" transform="rotate(-84 20 20)"/><circle cx="20" cy="20" r="6" stroke-opacity=".35"/>',
+    sun: '<path class="g-route" d="M8 32c5-1 6-7 11-8s6-8 13-15" stroke-dasharray="0 3.6" stroke-width="2.4"/><circle cx="8" cy="32" r="2.2"/><circle cx="32" cy="9" r="3" fill="currentColor" stroke="none"/>',
+    book: '<path d="M5.5 33h29" stroke-opacity=".4"/><path d="M7.0 22V33M9.9 27V33M12.8 27V33M15.7 27V33M18.6 22V33M21.4 27V33M24.3 27V33M27.2 27V33M30.1 27V33M33.0 22V33" stroke-width="1.7"/><path d="M33 14l-3.2-5h6.4z" fill="currentColor" stroke="none"/><path d="M7 16.5h14" stroke-width="1.7" stroke-opacity=".35"/><path d="M7 11.5h20" stroke-width="1.7" stroke-opacity=".2"/>',
+    activity: '<path d="M9 10v20M13.5 10v20M18 10v20M22.5 10v20" /><path d="M6 25.5 25.5 14" stroke-width="2"/><path d="M29 10v20M33.5 10v20" stroke-opacity=".4"/>',
+    moon: '<rect x="7" y="7" width="26" height="27" rx="3.5"/><rect x="11" y="10.5" width="18" height="5" rx="2.5" stroke-opacity=".5"/><path d="M7 20h26" /><path d="M7 20h26v10.5a3.5 3.5 0 0 1-3.5 3.5h-19A3.5 3.5 0 0 1 7 30.5z" fill="currentColor" fill-opacity=".16" stroke="none"/>',
+    dice: '<rect x="7.5" y="7.5" width="7" height="7" rx="1.6"/><rect x="16.5" y="7.5" width="7" height="7" rx="1.6"/><rect x="25.5" y="7.5" width="7" height="7" rx="1.6" fill="currentColor"/><rect x="7.5" y="16.5" width="7" height="7" rx="1.6"/><rect x="16.5" y="16.5" width="7" height="7" rx="1.6" fill="currentColor"/><rect x="25.5" y="16.5" width="7" height="7" rx="1.6"/><rect x="7.5" y="25.5" width="7" height="7" rx="1.6" fill="currentColor"/><rect x="16.5" y="25.5" width="7" height="7" rx="1.6"/><rect x="25.5" y="25.5" width="7" height="7" rx="1.6"/>',
+    target: '<circle cx="20" cy="20" r="12" stroke-opacity=".25"/><circle cx="20" cy="20" r="12" pathLength="100" stroke-dasharray="68 100" stroke-width="3" transform="rotate(-90 20 20)"/><circle cx="20" cy="20" r="2.2" fill="currentColor" stroke="none"/>',
+  };
+  function gic(name, cls) {
+    var s = el("span", { class: (cls || "") + " glyph", "aria-hidden": "true" });
+    s.innerHTML = '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + (GLYPHS[name] || GLYPHS.target) + "</svg>";
+    s.style.setProperty("--gc", GOAL_COLORS[name] || GOAL_COLORS.target);
+    return s;
+  }
   function ic(name, cls) { var s = el("span", { class: cls || "" }); s.setAttribute("data-icon", name); s.appendChild(icon(name)); return s; }
-  var GOAL_COLORS = { droplet: "#8fc8ff", coffee: "#f5c26b", sun: "#ffd36b", book: "#c9a7ff", activity: "#ff8a7a", moon: "#9fb4ff", target: "#d4f25c" };
-  function goalColor(goal) { return GOAL_COLORS[goalIcon(goal)] || "#d4f25c"; }
+  var GOAL_COLORS = { droplet: "#2f8fd8", coffee: "#d9822b", sun: "#2f9e6e", book: "#7a5cf0", activity: "#e0485a", moon: "#4f6bd8", target: "#6d5dfc", dice: "#c2569b" };
+  function goalColor(goal) { return GOAL_COLORS[goalIcon(goal)] || "#6d5dfc"; }
   // Count a number up from its current value (skipped for reduced motion).
   function countTo(node, to, suffix) {
     suffix = suffix || "";
@@ -71,8 +88,9 @@
   }
   function goalIcon(goal) {
     var g = (goal || "").toLowerCase();
+    if (/\b(game|games|chess|board game|cards)\b/.test(g)) return "dice";
     if (/water|bottle|drink|hydrat/.test(g)) return "droplet";
-    if (/meal|eat|food|lunch|dinner|breakfast|cook/.test(g)) return "coffee";
+    if (/\b(meal|eat|eating|food|lunch|dinner|breakfast|cook|snack)\b/.test(g)) return "coffee";
     if (/walk|outside|steps|hike/.test(g)) return "sun";
     if (/read|book|page|study|homework/.test(g)) return "book";
     if (/gym|workout|push|lift|run|exercise|sport/.test(g)) return "activity";
@@ -123,7 +141,7 @@
   }
   function confetti() {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    var box = $("confetti"), colors = ["#d4f25c", "#8fc8ff", "#7ee2a0", "#f2eee5", "#f5c26b"];
+    var box = $("confetti"), colors = ["#6d5dfc", "#ff8a5c", "#1fa774", "#f6c343", "#3fa9f5"];
     for (var i = 0; i < 60; i++) {
       var p = el("i", { style: "left:" + (Math.random() * 100) + "%;background:" + colors[i % colors.length] + ";--dx:" + Math.round(Math.random() * 160 - 80) + "px;--rot:" +
         Math.round(Math.random() * 720 - 360) + "deg;animation-delay:" + (Math.random() * 0.25).toFixed(2) + "s;animation-duration:" + (1.3 + Math.random() * 0.9).toFixed(2) + "s" });
@@ -284,7 +302,7 @@
       list.appendChild(el("li", { class: "log-row" },
         el("div", { class: "log-date" }, el("b", { text: String(dt.getDate()) }), el("span", { text: dt.toLocaleDateString([], { month: "short" }) })),
         el("div", { class: "log-main" },
-          el("b", null, ic(goalIcon(r.goal), "log-ic"), r.goal),
+          el("b", null, gic(goalIcon(r.goal), "log-ic"), r.goal),
           el("span", { class: "muted small" }, el("span", { class: "stack" }, avatar(r.player_a), avatar(r.player_b)),
             name(r.player_a) + " vs " + name(r.player_b) + " · " + r.stake + " each" + (r.note ? " · " + r.note : ""))),
         el("div", { class: "log-end" },
@@ -303,7 +321,7 @@
       builderReady = true;
       var chips = $("goalChips");
       GOALS.forEach(function (g) {
-        chips.appendChild(on(el("button", { type: "button", class: "chip tile", style: "--gc:" + (GOAL_COLORS[g[1]] || "#d4f25c") }, ic(g[1], "tile-ic"), g[0]), "click", function () { $("goal").value = g[0]; $("goal").focus(); summary(); }));
+        chips.appendChild(on(el("button", { type: "button", class: "chip tile", style: "--gc:" + (GOAL_COLORS[g[1]] || "#6d5dfc") }, gic(g[1], "tile-ic"), g[0]), "click", function () { $("goal").value = g[0]; $("goal").focus(); summary(); }));
       });
       var sc = $("stakeChips");
       [5, 10, 25, 50].forEach(function (n) {
@@ -331,7 +349,7 @@
       el("div", { class: "tk-p" }, avatar(me(), true), el("b", { text: name(me()) }), el("small", { text: "stakes " + stake + " now" })),
       el("div", { class: "tk-pot" }, el("small", { text: "Pot" }), el("b", { text: String(stake * 2 + roll) }), roll ? el("small", { text: "+" + roll + " rollover" }) : null),
       el("div", { class: "tk-p" }, avatar(friend, true), el("b", { text: name(friend) }), el("small", { text: "stakes " + stake + " to accept" }))));
-    s.appendChild(el("div", { class: "tk-goal" }, ic(goalIcon(goal), "tk-gic"), el("b", { text: goal }), el("span", { class: "tk-code", text: code })));
+    s.appendChild(el("div", { class: "tk-goal" }, gic(goalIcon(goal), "tk-gic"), el("b", { text: goal }), el("span", { class: "tk-code", text: code })));
     s.appendChild(el("p", { class: "tk-foot", text: "You have " + balance(me()) + " credits · winner gets +30 XP · every goal proven +20 XP" }));
   }
 
@@ -395,7 +413,7 @@
     var card = el("article", { class: "bet st-" + b.status + (b.status === "live" ? " is-live" : "") + (compact ? " compact" : ""), "aria-label": b.goal, style: "--gc:" + goalColor(b.goal) });
 
     card.appendChild(el("div", { class: "bet-head" },
-      el("div", { class: "goal" }, ic(goalIcon(b.goal), "goal-ic"),
+      el("div", { class: "goal" }, gic(goalIcon(b.goal), "goal-ic"),
         el("div", null, el("h3", { text: b.goal }),
           el("p", { class: "meta" }, el("span", { class: "stack" }, avatar(b.player_a), avatar(b.player_b)), name(b.player_a) + " vs " + name(b.player_b) + " · " + b.stake + " each · " + windowLabel(b.window_minutes)))),
       pill(b.status)));
