@@ -1,0 +1,7 @@
+# The website calls both functions with the publishable key (not a JWT), so gateway JWT verification is off.
+# The functions check every action themselves (who may act, bet status, deadlines).
+[functions.prove]
+verify_jwt = false
+
+[functions.bets]
+verify_jwt = false

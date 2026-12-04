@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProveIt · Bet your friend. Prove it.</title>
+<meta name="description" content="Bet a friend you'll hit your goal. Prove it with a photo. An AI judges the proof, and your friend approves every payout.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./" aria-label="ProveIt home"><span class="mark" aria-hidden="true">✓</span>ProveIt</a>
+  <span class="badge">Demo credits · not real money</span>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <p class="eyebrow">Friend bets, settled by proof</p>
+    <h1>Bet your friend.<br><em>Prove it.</em></h1>
+    <p class="lede">Make a goal with a friend and put credits on it. Send a photo with the bet's code word to prove you did it. An AI judges the photo, code settles the bet, and nothing moves until the friend who'd lose approves.</p>
+  </section>
+
+  <section class="card who" aria-labelledby="whoTitle">
+    <div class="row between">
+      <h2 id="whoTitle">You are</h2>
+      <div class="picker" id="picker" role="radiogroup" aria-label="You are"></div>
+    </div>
+    <ul class="wallets" id="wallets" aria-label="Credits"></ul>
+  </section>
+
+  <section class="card" aria-labelledby="newTitle">
+    <h2 id="newTitle">New bet</h2>
+    <form id="newBet" class="form">
+      <label class="full">Goal
+        <input id="goal" maxlength="120" required placeholder="e.g. Finish a full water bottle" value="">
+      </label>
+      <label>Against
+        <select id="friend"></select>
+      </label>
+      <label>Stake (credits each)
+        <input id="stake" type="number" min="1" max="100" step="1" value="10" required>
+      </label>
+      <label>Time to prove it
+        <select id="window">
+          <option value="2">2 minutes (test)</option>
+          <option value="60">1 hour</option>
+          <option value="720">12 hours</option>
+          <option value="1440" selected>24 hours</option>
+          <option value="2880">48 hours</option>
+        </select>
+      </label>
+      <label>Code word <span class="muted">(optional)</span>
+        <input id="code" maxlength="12" placeholder="Random if empty" autocomplete="off">
+      </label>
+      <div class="full row end"><button type="submit" id="createBtn">Create bet &amp; stake</button></div>
+    </form>
+    <p class="hint">Your stake is held when you create the bet. The clock starts when your friend accepts and stakes too. If you both miss, the pot rolls over to your next bet.</p>
+  </section>
+
+  <section aria-labelledby="betsTitle">
+    <div class="row between section-head">
+      <h2 id="betsTitle">Bets</h2>
+      <button class="ghost small" id="refresh" type="button">Refresh</button>
+    </div>
+    <div id="bets" class="bets"></div>
+  </section>
+
+  <section class="card tools" aria-labelledby="toolsTitle">
+    <h2 id="toolsTitle">Demo tools</h2>
+    <p class="muted">Reset deletes every bet and photo record and gives each player 100 credits again (for running the test cases).</p>
+    <button class="danger small" id="reset" type="button">Reset the demo…</button>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+<script src="config.js?v=3"></script>
+<script src="app.js?v=3"></script>
+</body>
+</html>
