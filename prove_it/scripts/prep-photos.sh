@@ -1,8 +1,8 @@
 #!/bin/zsh
-# Usage: scripts/prep-photos.sh <bottle-christian> <bottle-theo> <meal-no-word> <meal-mango> <trick>
+# Usage: scripts/prep-photos.sh <bottle-christian> <bottle-theo> <meal-no-word> <snack-mango> <trick>
 # Converts each photo (HEIC/JPEG/PNG) to JPEG, max 1568 px, upright, with ALL metadata (incl. GPS) removed.
 set -e
-names=(bottle-christian bottle-theo meal-no-word meal-mango trick)
+names=(bottle-christian bottle-theo meal-no-word snack-mango trick)
 out="$(dirname $0)/../test-data"; tmp=$(mktemp -d)
 for i in {1..5}; do
   src="${@[$i]}"; [ -f "$src" ] || { echo "missing: $src"; exit 1; }

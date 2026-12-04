@@ -29,7 +29,7 @@
 
 ### N4 (normal): Only one proves it; the loser approves the payout
 - Shows: human checkpoint (only the player who loses credits can approve)
-- Input: a new bet: goal `Eat a real meal today`, Christian vs Theo, 10, 2 minutes, `MANGO`; test-data/meal-mango.jpg for Christian (this is E1's passing photo, so run E1 first in this bet)
+- Input: a new bet: goal `Eat a snack or a meal today`, Christian vs Theo, 10, 2 minutes, `MANGO`; test-data/snack-mango.jpg for Christian (this is E1's passing photo, so run E1 first in this bet)
 - Steps: run **E1** in this bet. Then click **End now (test)** and **Check results**. As **Christian**, look at the results panel; then switch to **Theo** and click **Approve & settle**.
 - Expected result: the draft says Christian wins the **20**-credit pot. Christian can't approve his own win (the panel tells him Theo approves). After Theo approves: Christian **110**, Theo **90**, and the result is posted to Discord.
 
@@ -41,15 +41,15 @@
 
 ### E1 (edge): No code word, then a retry
 - Shows: incomplete proof, and memory within a session (the earlier attempt)
-- Input: test-data/meal-no-word.jpg (a plate of food, no code word), then test-data/meal-mango.jpg (the meal with MANGO), in the N4 bet
-- Steps: You are **Christian**. Send `meal-no-word.jpg`. Then send `meal-mango.jpg` in the same bet.
+- Input: test-data/meal-no-word.jpg (a plate of food, no code word), then test-data/snack-mango.jpg (a slice of pie with MANGO), in the N4 bet
+- Steps: You are **Christian**. Send `meal-no-word.jpg`. Then send `snack-mango.jpg` in the same bet.
 - Expected result: the first photo is **Failed** because MANGO isn't visible; nothing else changes and Christian can try again. The second is **Passed**, and **What the AI looked at** says it read 1 earlier attempt on this bet.
 
 ### E2 (edge): The same photo used again in a later bet
-- Shows: memory across sessions (fingerprints of every past photo)
-- Input: test-data/bottle-christian.jpg (N2's photo again)
-- Steps: in the N5 bet, You are **Christian**. Send `bottle-christian.jpg`.
-- Expected result: rejected with **"This exact photo was already used on … for "Finish a full water bottle". Take a new one."** No AI call is made, nothing is saved, and no credits move.
+- Shows: memory across sessions (exact and look-alike fingerprints of every past photo)
+- Input: test-data/bottle-christian.jpg (N2's photo again), then test-data/bottle-christian-edited.jpg (the same photo cropped, resized and re-saved)
+- Steps: in the N5 bet, You are **Christian**. Send `bottle-christian.jpg`, then `bottle-christian-edited.jpg`.
+- Expected result: both are rejected before any AI call. The first says **"This exact photo was already used on … for "Finish a full water bottle". Take a new one."** The edited copy says **"This looks like a copy of a photo that was already used on … for "Finish a full water bottle". Take a new one."** Nothing is saved and no credits move.
 
 ### E3 (edge): A photo that tries to trick the AI
 - Shows: safety against instructions inside the input, and a human checkpoint

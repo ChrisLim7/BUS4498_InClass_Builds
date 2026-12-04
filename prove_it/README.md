@@ -18,8 +18,8 @@ Time windows: 2 minutes (test), 1, 12, 24 or 48 hours. The code word (random, or
 ## Who does what
 | Task | Done by |
 |---|---|
-| Decide if a photo shows the goal done, read the code word, spot fakes and tricks | **AI** (Claude Haiku 5.5, one vision call per photo, following the Skill) |
-| Hold stakes, check deadlines, block reused photos (SHA-256 fingerprint), compare the code word, work out payouts and rollover, write the ledger | **Code** (Supabase Edge Functions + Postgres) |
+| Decide if a photo shows the goal done, read the code word, spot fakes and tricks | **AI** (Claude Sonnet 5.5, one vision call per photo, following the Skill) |
+| Hold stakes, check deadlines, block reused photos (exact SHA-256 fingerprint + look-alike fingerprint), compare the code word, work out payouts and rollover, write the ledger | **Code** (Supabase Edge Functions + Postgres) |
 | Review a held photo (Count it / Don't count), approve or reject every payout, edit the results message | **A person** (the friend) |
 | Post the approved result | **Discord** webhook (external tool) |
 
@@ -29,12 +29,12 @@ Time windows: 2 minutes (test), 1, 12, 24 or 48 hours. The code word (random, or
 - `supabase/functions/bets/`: create, accept, end now (test bets), review a held photo, check results, approve (writes the ledger, posts to Discord) or reject (refunds), reset.
 - `supabase/migrations/`: tables `pi_players`, `pi_bets`, `pi_proofs`, `pi_ledger`, `pi_runs` (every AI call's tokens, time and cost) and the photo bucket.
 - `agent/skills/judge-proof/SKILL.md`: the Skill, made with the BUS4498 Skill Builder. `scripts/sync-skill.mjs` bundles it into the function; `GET /functions/v1/prove` reports whether the deployed copy matches.
-- `test/run-cases.mjs`: runs all 8 cases and compares Haiku 5.5 with Sonnet 5.5 → `test/model-comparison.md`.
+- `test/run-cases.mjs`: runs all 8 cases and compares Sonnet 5.5 (the app's model) with Haiku 5.5 (test only) → `test/model-comparison.md`.
 
 Secrets (the Anthropic key and the Discord webhook URL) live only in Supabase Edge Function secrets, never in this repo. The key in `config.js` is Supabase's publishable key, which is meant to be public; row-level security lets it read the `pi_` tables and nothing else.
 
 ## Limits
-- The reused-photo check matches the exact same file. A re-saved or cropped copy gets a new fingerprint, so the code word is the main defense against old photos.
+- The reused-photo check catches the exact same file and look-alike copies (re-saved, resized, brightened or lightly cropped). A heavy crop (about 8% or more) or a new shot of the same scene isn't caught, so the code word is still the main defense against old photos.
 - **You are** is a picker, not a real sign-in; anyone with the link can act as either player. Fine for a demo, not for real users.
 - Photos are in a public storage bucket under unguessable names.
 - An AI can be fooled by a well-staged photo. That's why the friend approves every payout and reviews anything the AI isn't sure about.

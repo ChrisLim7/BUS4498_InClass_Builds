@@ -1,5 +1,5 @@
 // ProveIt "prove" (Supabase Edge Function): one proof photo in, one verdict out.
-//   1. Code checks the bet, the deadline, and whether this exact photo was ever used before (any bet).
+//   1. Code checks the bet, the deadline, and whether this photo (or an edited copy of it) was ever used before.
 //   2. The AI judges the photo once (structured JSON), following the Skill (SKILL.md, bundled as skill.ts):
 //      does it show the goal done, and is the bet's code word visible? That is the AI's judgment call.
 //   3. Code makes the final call (pass / fail / held) and saves the photo and verdict. No credits move here:
@@ -9,10 +9,11 @@
 
 import Anthropic from "npm:@anthropic-ai/sdk@0.131.0";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.117.2";
+import { decode } from "https://deno.land/x/imagescript@1.3.0/mod.ts";
 import { SKILL_MD, SKILL_SHA256 } from "./skill.ts";
 
-const DEFAULT_MODEL = "claude-haiku-5-5";
-const TEST_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5"];
+const DEFAULT_MODEL = "claude-sonnet-5-5"; // Sonnet reads clear, empty bottles correctly; Haiku did not (see test/model-comparison.md)
+const TEST_MODELS = ["claude-sonnet-5-5", "claude-haiku-5-5"]; // Haiku only in test mode, for the comparison
 const DAILY_LIMIT = Number(Deno.env.get("PROVE_DAILY_LIMIT") ?? "200");
 const MAX_BYTES = 4_000_000;
 const MEDIA = ["image/jpeg", "image/png", "image/webp"];
@@ -39,6 +40,38 @@ function serverKey(): string {
   return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 }
 const norm = (s: string) => String(s ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+// Perceptual fingerprint (difference hash): shrink the photo to a 9x8 grid of average brightness and record, for each
+// row, whether each cell is brighter than the next. Re-saved, resized, brightened or lightly cropped copies of the
+// same photo land within a few bits; different photos differ in about half of the 64 bits.
+const SAME_PHOTO_BITS = 12;
+async function dhash(bytes: Uint8Array): Promise<string> {
+  try {
+    const img = await decode(bytes) as unknown as { width: number; height: number; bitmap: Uint8ClampedArray };
+    const { width: w, height: h, bitmap } = img;
+    if (!w || !h || !bitmap) return "";
+    const sum = new Float64Array(72), cnt = new Float64Array(72);
+    const step = Math.max(1, Math.floor(Math.min(w, h) / 400)); // sample every nth pixel: fast, still smooth
+    for (let y = 0; y < h; y += step) {
+      const gy = Math.min(7, Math.floor((y * 8) / h));
+      for (let x = 0; x < w; x += step) {
+        const gx = Math.min(8, Math.floor((x * 9) / w)), i = (y * w + x) * 4;
+        sum[gy * 9 + gx] += 0.299 * bitmap[i] + 0.587 * bitmap[i + 1] + 0.114 * bitmap[i + 2];
+        cnt[gy * 9 + gx]++;
+      }
+    }
+    let bits = 0n;
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const a = sum[y * 9 + x] / (cnt[y * 9 + x] || 1), b = sum[y * 9 + x + 1] / (cnt[y * 9 + x + 1] || 1);
+      bits = (bits << 1n) | (a > b ? 1n : 0n);
+    }
+    return bits.toString(16).padStart(16, "0");
+  } catch { return ""; } // an image the decoder can't read still gets the exact-file check
+}
+function hamming(a: string, b: string) {
+  let x = BigInt("0x" + a) ^ BigInt("0x" + b), n = 0;
+  while (x) { n += Number(x & 1n); x >>= 1n; }
+  return n;
+}
 async function sha256(bytes: Uint8Array) {
   const d = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -159,18 +192,33 @@ Deno.serve(async (req) => {
     catch { throw new AppError("The photo couldn't be read."); }
     if (bytes.length < 1000 || bytes.length > MAX_BYTES) throw new AppError("The photo must be between 1 KB and 4 MB.");
     const hash = await sha256(bytes);
-    const notes: string[] = ["Skill: judge-proof (SKILL.md) read for this photo."];
+    const notes: string[] = ["Skill: judge-proof (SKILL.md) read for this photo.", "Photo memory: not a copy of any earlier proof (exact file and look-alike checks)."];
 
-    // Memory across sessions: the same photo can never count twice, in any bet.
-    const { data: reused } = await db.from("pi_proofs").select("created_at, bet_id, player_id").eq("photo_hash", hash).limit(1);
-    if (reused?.length) {
-      const { data: old } = await db.from("pi_bets").select("goal").eq("id", reused[0].bet_id).maybeSingle();
-      const when = new Date(reused[0].created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" });
+    // Memory across sessions: an old photo can never count again, in any bet. Two checks, both before any AI call:
+    //   1. exact file (SHA-256)   2. looks the same (perceptual hash within SAME_PHOTO_BITS), for edited copies.
+    const phash = await dhash(bytes);
+    let match: { created_at: string; bet_id: string } | null = null, how = "";
+    const { data: exact } = await db.from("pi_proofs").select("created_at, bet_id").eq("photo_hash", hash).limit(1);
+    if (exact?.length) { match = exact[0]; how = "exact"; }
+    else if (phash) {
+      const { data: prints } = await db.from("pi_proofs").select("created_at, bet_id, phash").neq("phash", "").order("created_at", { ascending: false }).limit(5000);
+      let best = 99;
+      for (const p of prints ?? []) {
+        const d = hamming(phash, p.phash);
+        if (d <= SAME_PHOTO_BITS && d < best) { best = d; match = p; how = `${64 - d}/64`; }
+      }
+    }
+    if (match) {
+      const { data: old } = await db.from("pi_bets").select("goal").eq("id", match.bet_id).maybeSingle();
+      const when = new Date(match.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" });
+      const what = how === "exact" ? "This exact photo" : "This looks like a copy of a photo that";
       return json({
         ok: true, status: "reused", dry_run: dryRun, ms: Date.now() - started, usage,
-        message: `This exact photo was already used on ${when}${old ? ` for "${old.goal}"` : ""}. Take a new one.`,
-        reasons: ["Reused photo: its fingerprint matches an earlier proof, so the AI wasn't asked and nothing was saved."],
-        looked_at: ["Photo fingerprint (SHA-256) checked against every earlier proof."],
+        message: `${what} was already used on ${when}${old ? ` for "${old.goal}"` : ""}. Take a new one.`,
+        reasons: [how === "exact"
+          ? "Reused photo: the file is identical to an earlier proof, so the AI wasn't asked and nothing was saved."
+          : `Reused photo: it matches an earlier proof (${how} of the picture's fingerprint), even though the file was edited or re-saved. The AI wasn't asked and nothing was saved.`],
+        looked_at: ["Exact-file fingerprint (SHA-256) and look-alike fingerprint (perceptual hash) checked against every earlier proof."],
       });
     }
 
@@ -249,7 +297,7 @@ Deno.serve(async (req) => {
       if (up.error) throw new AppError(`Saving the photo failed: ${up.error.message}`, 500);
       photoUrl = db.storage.from("pi-proofs").getPublicUrl(path).data.publicUrl;
       const { error } = await db.from("pi_proofs").insert({
-        bet_id: bet.id, player_id: player, attempt: attempts.length + 1, photo_url: photoUrl, photo_hash: hash,
+        bet_id: bet.id, player_id: player, attempt: attempts.length + 1, photo_url: photoUrl, photo_hash: hash, phash,
         note, status, reasons, code_word_read: codeRead, agent_notes: notes, ai_model: model,
       });
       if (error) {
