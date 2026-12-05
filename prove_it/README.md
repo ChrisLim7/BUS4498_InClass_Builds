@@ -13,7 +13,7 @@
 | One proves it | They win the whole pot, once the friend who lost approves |
 | Nobody proves it | The pot rolls over to this pair's next bet |
 
-Time windows: 2 minutes (test), 1, 12, 24 or 48 hours. The code word (random, or picked by the bet maker) has to be visible in the photo, so an old photo from your camera roll doesn't work.
+Time windows: 2 minutes (test), 1, 12, 24 or 48 hours. Each bet picks one kind of proof under **Prove it with**: a **code word** (random, or picked by the bet maker) that has to be written in the photo, so an old photo from your camera roll doesn't work; or **Photo must show**, a thing the AI has to recognize in the photo by sight (for example "a water bottle"). One of the two is required.
 
 ## Who does what
 | Task | Done by |
