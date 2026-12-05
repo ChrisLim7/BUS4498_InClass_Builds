@@ -793,3 +793,13 @@ button:not(.ghost):not(.danger):not(.icon-btn):not(.chip):not(.coin):not(.person
 
 /* Proof picker: a hidden field stays hidden even inside grid/flex rows */
 [hidden] { display: none !important; }
+
+/* Checkpoint 3: plainer, less game-like */
+.floaty, .hud-rings, .quests li::after { display: none !important; }
+.quests li:hover { transform: none; }
+.hud .hud-ic, .hud.c1 .hud-ic, .hud.c2 .hud-ic, .hud.c3 .hud-ic, .hud.c4 .hud-ic { background: var(--surface-2); color: var(--ink-2); box-shadow: none; }
+.steps .emblem { background: var(--surface-2) !important; color: var(--accent) !important; box-shadow: none !important; }
+.steps .num { color: var(--muted) !important; }
+.fighter small { color: var(--muted); font-weight: 600; }
+.player .ring.sm { --c: inherit; }
+.player .ring.sm::before, .player .ring.sm::after { animation: none !important; }
