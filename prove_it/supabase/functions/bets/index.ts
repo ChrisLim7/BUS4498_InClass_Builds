@@ -111,13 +111,21 @@ Deno.serve(async (req) => {
       if (!Number.isInteger(stake) || stake < 1 || stake > 100) throw new AppError("The stake must be a whole number from 1 to 100 credits.");
       const windowMinutes = Number(body.window_minutes);
       if (!WINDOWS.includes(windowMinutes)) throw new AppError("Pick a time window.");
-      let code = String(body.code_word ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-      if (code && (code.length < 3 || code.length > 12)) throw new AppError("The code word must be 3 to 12 letters or numbers.");
-      if (!code) code = WORDS[Math.floor(Math.random() * WORDS.length)] + String(Math.floor(10 + Math.random() * 90));
-      // Optional thing the photo must show, judged by sight (e.g. "an empty water bottle"). Plain words only: it goes to the AI as data.
-      const mustShow = String(body.must_show ?? "").trim().replace(/\s+/g, " ");
-      if (mustShow.length > 80) throw new AppError("Keep \"Must show\" under 80 characters.");
-      if (mustShow && !/^[\p{L}\p{N} ,.'&()\-/]+$/u.test(mustShow)) throw new AppError("\"Must show\" can only use letters, numbers and simple punctuation.");
+      // Each bet is proven ONE way: a code word written in the photo, or a thing the photo must show (judged by sight).
+      const rawMust = String(body.must_show ?? "").trim().replace(/\s+/g, " ");
+      const proof = body.proof === "must" || body.proof === "code" ? body.proof : (rawMust ? "must" : "code");
+      let code = "", mustShow = "";
+      if (proof === "code") {
+        code = String(body.code_word ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (code && (code.length < 3 || code.length > 12)) throw new AppError("The code word must be 3 to 12 letters or numbers.");
+        if (!code) code = WORDS[Math.floor(Math.random() * WORDS.length)] + String(Math.floor(10 + Math.random() * 90));
+      } else {
+        // Plain words only: it goes to the AI as data.
+        mustShow = rawMust;
+        if (mustShow.length < 2) throw new AppError("Say what the photo must show, or use a code word instead.");
+        if (mustShow.length > 80) throw new AppError("Keep \"Must show\" under 80 characters.");
+        if (!/^[\p{L}\p{N} ,.'&()\-/]+$/u.test(mustShow)) throw new AppError("\"Must show\" can only use letters, numbers and simple punctuation.");
+      }
       if ((await balance(db, me)) < stake) throw new AppError(`${nm(me)} doesn't have ${stake} credits.`);
       const { data: bet, error } = await db.from("pi_bets").insert({
         player_a: me, player_b: friend, goal, code_word: code, must_show: mustShow, stake, window_minutes: windowMinutes,
