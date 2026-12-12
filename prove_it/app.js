@@ -15,12 +15,12 @@
   var WINDOWS = [[2, "2 min", "test"], [60, "1 hour"], [720, "12 hours"], [1440, "24 hours"], [2880, "48 hours"]];
   var GOALS = [
     // [goal, glyph, what the photo must show (the AI identifies it by sight)]
-    ["Finish a full water bottle", "droplet", "an empty water bottle"], ["Eat a real meal today", "coffee", "a plate of food"],
+    ["Finish a full water bottle", "droplet", "a water bottle"], ["Eat a real meal today", "coffee", "a plate of food"],
     ["Go for a walk outside", "sun", "an outdoor street, path or trail"], ["Read 10 pages", "book", "an open book"],
     ["Hit the gym", "activity", "gym equipment"], ["Make your bed", "moon", "a neatly made bed"],
   ];
   var WORDS = ["MANGO", "TIGER", "COMET", "PANDA", "MAPLE", "ROCKET", "LEMON", "OTTER", "CEDAR", "BISON"];
-  var state = { players: [], bets: [], proofs: [], ledger: [], log: [], logOk: true, logFilter: "all", tab: "active", windowMin: 1440, open: {}, pending: {}, busy: false };
+  var state = { players: [], bets: [], proofs: [], ledger: [], log: [], logOk: true, logFilter: "all", tab: "active", windowMin: 1440, proof: "code", open: {}, pending: {}, busy: false };
 
   // ---------- Icons (inline SVG, stroke style) ----------
   var ICONS = {
@@ -167,7 +167,7 @@
     try {
       var r = await call("bets", Object.assign({ player: me() }, body));
       toast(niceTimes(r.message), body.action === "approve" ? "good" : "");
-      if (body.action === "approve") confetti();
+      
       await load(); return r;
     } catch (e) { toast(e.message, "error"); if (btn) btn.disabled = false; }
   }
@@ -236,23 +236,16 @@
     var ps = state.players.slice(0, 2);
     function card(p) {
       var bal = balance(p.id), d = bal - START, g = gameOf(p.id);
-      var badgeRow = el("ul", { class: "badges", "aria-label": "Badges" });
-      g.badges.forEach(function (x) {
-        badgeRow.appendChild(el("li", { class: x[2] ? "got" : "", title: x[2] ? x[0] : "Locked: " + x[3] }, ic(x[2] ? x[1] : "lock"), x[0]));
-      });
       return el("div", { class: "player" + (p.id === me() ? " is-me" : ""), style: "--c:" + (COLORS[p.id] || "#888") },
         el("div", { class: "player-head" },
-          el("div", { class: "ring sm", style: "--p:" + (g.into / 100).toFixed(2) }, el("span", { text: p.name.charAt(0) })),
-          el("div", null, el("b", { text: p.name }), el("span", { class: "lvl", text: "Level " + g.level + " · " + g.xp + " XP" })),
-          g.streak ? el("span", { class: "streak", title: "Bets proven in a row" }, ic("flame"), String(g.streak)) : null),
-        el("div", { class: "xp", "aria-label": g.into + " of 100 XP to level " + (g.level + 1) }, el("i", { style: "width:" + g.into + "%" })),
+          el("div", { class: "ring sm", style: "--p:1" }, el("span", { text: p.name.charAt(0) })),
+          el("div", null, el("b", { text: p.name }), el("span", { class: "lvl", text: g.played + " finished bet" + (g.played === 1 ? "" : "s") }))),
         el("div", null, el("span", { class: "credits", text: String(bal) }, el("small", { text: "credits" })),
           d ? el("span", { class: "delta " + (d > 0 ? "up" : "down"), text: (d > 0 ? "+" : "") + d }) : null),
         el("div", { class: "pstats" },
           el("div", null, el("b", { text: g.wins + "–" + g.losses }), el("span", { text: "Won–lost" })),
           el("div", null, el("b", { text: String(g.proven) }), el("span", { text: "Goals proven" })),
-          el("div", null, el("b", { text: String(g.best) }), el("span", { text: "Best streak" }))),
-        badgeRow);
+          el("div", null, el("b", { text: String(g.streak) }), el("span", { text: "Proven in a row" }))));
     }
     if (ps[0]) v.appendChild(card(ps[0]));
     v.appendChild(el("div", { class: "pot" }, el("span", { class: "vs", text: "vs" }),
@@ -262,7 +255,7 @@
       var a = gameOf(ps[0].id), b = gameOf(ps[1].id), line = $("rivalLine");
       line.textContent = !a.played ? "No finished bets yet. Make the first one." :
         a.wins === b.wins ? "All square at " + a.wins + "–" + b.wins + " in bets won · " + a.played + " finished" :
-        (a.wins > b.wins ? ps[0].name : ps[1].name) + " leads " + Math.max(a.wins, b.wins) + "–" + Math.min(a.wins, b.wins) + " in bets won · " + a.played + " finished";
+        (a.wins > b.wins ? ps[0].name : ps[1].name) + " is ahead " + Math.max(a.wins, b.wins) + "–" + Math.min(a.wins, b.wins) + " in bets won · " + a.played + " finished";
     }
   }
 
@@ -333,6 +326,9 @@
       WINDOWS.forEach(function (w) {
         seg.appendChild(on(el("button", { type: "button", role: "radio", "data-m": w[0], text: w[1] + (w[2] ? " · test" : "") }), "click", function () { state.windowMin = w[0]; summary(); }));
       });
+      Array.prototype.forEach.call($("proofSeg").children, function (b) {
+        on(b, "click", function () { state.proof = b.getAttribute("data-p"); summary(); $(state.proof === "code" ? "code" : "mustShow").focus(); });
+      });
       on($("dice"), "click", function () { $("code").value = WORDS[Math.floor(Math.random() * WORDS.length)] + (10 + Math.floor(Math.random() * 90)); summary(); });
       ["goal", "stake", "code", "mustShow", "friend"].forEach(function (id) { on($(id), "input", summary); });
     }
@@ -342,19 +338,21 @@
     var stake = Math.max(0, Math.min(100, Math.floor(Number($("stake").value) || 0)));
     Array.prototype.forEach.call($("stakeChips").children, function (b) { b.setAttribute("aria-checked", String(Number(b.getAttribute("data-n")) === stake)); });
     Array.prototype.forEach.call($("windowSeg").children, function (b) { b.setAttribute("aria-checked", String(Number(b.getAttribute("data-m")) === state.windowMin)); });
+    Array.prototype.forEach.call($("proofSeg").children, function (b) { b.setAttribute("aria-checked", String(b.getAttribute("data-p") === state.proof)); });
+    $("codeField").hidden = state.proof !== "code"; $("mustField").hidden = state.proof !== "must";
     var friend = $("friend").value, roll = Math.max(0, pairPot()), s = $("summary"); s.textContent = "";
     if (!friend || !stake) return;
     var goal = $("goal").value.trim() || "Your goal here", code = $("code").value.trim().toUpperCase() || "RANDOM";
     s.style.setProperty("--gc", goalColor(goal));
-    s.appendChild(el("div", { class: "tk-top" }, el("span", { class: "tk-label" }, ic("zap"), "Challenge preview"), el("span", { class: "tk-time", text: windowLabel(state.windowMin) })));
+    s.appendChild(el("div", { class: "tk-top" }, el("span", { class: "tk-label" }, ic("zap"), "Bet preview"), el("span", { class: "tk-time", text: windowLabel(state.windowMin) })));
     s.appendChild(el("div", { class: "tk-duel" },
       el("div", { class: "tk-p" }, avatar(me(), true), el("b", { text: name(me()) }), el("small", { text: "stakes " + stake + " now" })),
       el("div", { class: "tk-pot" }, el("small", { text: "Pot" }), el("b", { text: String(stake * 2 + roll) }), roll ? el("small", { text: "+" + roll + " rollover" }) : null),
       el("div", { class: "tk-p" }, avatar(friend, true), el("b", { text: name(friend) }), el("small", { text: "stakes " + stake + " to accept" }))));
-    s.appendChild(el("div", { class: "tk-goal" }, gic(goalIcon(goal), "tk-gic"), el("b", { text: goal }), el("span", { class: "tk-code", text: code })));
-    var must = $("mustShow").value.trim();
-    if (must) s.appendChild(el("div", { class: "tk-must" }, el("small", { text: "Photo must show" }), el("b", { text: must }), el("span", { text: "AI checks by sight" })));
-    s.appendChild(el("p", { class: "tk-foot", text: "You have " + balance(me()) + " credits · winner gets +30 XP · every goal proven +20 XP" }));
+    s.appendChild(el("div", { class: "tk-goal" }, gic(goalIcon(goal), "tk-gic"), el("b", { text: goal }), state.proof === "code" ? el("span", { class: "tk-code", text: code }) : null));
+    var must = $("mustShow").value.trim() || "Type what the photo must show";
+    if (state.proof === "must") s.appendChild(el("div", { class: "tk-must" }, el("small", { text: "Photo must show" }), el("b", { text: must }), el("span", { text: "AI checks by sight" })));
+    s.appendChild(el("p", { class: "tk-foot", text: "You have " + balance(me()) + " credits · play credits, not real money" }));
   }
 
   // ---------- Activity feed ----------
@@ -394,7 +392,7 @@
     var list = state.tab === "active" ? active : done, box = $("betsList"); box.textContent = "";
     if (!list.length) {
       box.appendChild(state.tab === "active"
-        ? el("div", { class: "empty" }, ic("flag"), el("b", { text: "No active bets" }), el("span", { text: "Pick a goal above and challenge your friend." }),
+        ? el("div", { class: "empty" }, ic("flag"), el("b", { text: "No active bets" }), el("span", { text: "Pick a goal above and make a bet with your friend." }),
             el("a", { class: "btn", href: "#make", text: "Make a bet" }))
         : el("div", { class: "empty" }, ic("clock"), el("b", { text: "No finished bets yet" }), el("span", { text: "Settled and called-off bets show up here." })));
       return;
@@ -436,7 +434,8 @@
     card.appendChild(el("div", { class: "stats" },
       el("div", { class: "stat" }, el("b", { text: String(b.status === "waiting_friend" ? b.stake : potOf(b)) }),
         el("span", { text: b.status === "waiting_friend" ? "Held so far" : b.rollover_in ? "Pot · incl. " + b.rollover_in + " rollover" : "Pot (credits)" })),
-      el("div", { class: "stat code" }, el("b", { text: b.code_word }), el("span", { text: "Code word · write it on paper in the photo" })),
+      b.code_word ? el("div", { class: "stat code" }, el("b", { text: b.code_word }), el("span", { text: "Code word · write it on paper in the photo" }))
+        : el("div", { class: "stat" }, el("b", { text: "By sight" }), el("span", { text: "No code word · the AI looks for the item below" })),
       timeBox));
     if (b.must_show) card.appendChild(el("div", { class: "must" }, ic("eye"), el("span", null, el("small", { text: "Photo must show" }), el("b", { text: b.must_show })), el("em", { text: "AI checks by sight" })));
 
@@ -509,7 +508,7 @@
     if (!pend) {
       var file = el("input", { type: "file", accept: "image/*", "aria-label": "Take or choose a proof photo" });
       var drop = el("label", { class: "drop" }, ic("camera"), el("b", { text: "Take or choose your proof photo" }),
-        el("span", { class: "muted", text: "Show the goal done + " + b.code_word + " on paper" + (b.must_show ? " + " + b.must_show : "") }), file);
+        el("span", { class: "muted", text: "Show the goal done + " + (b.code_word ? b.code_word + " on paper" : b.must_show) + (b.code_word && b.must_show ? " + " + b.must_show : "") }), file);
       on(file, "change", function () { if (file.files[0]) pick(b, file.files[0]); });
       ["dragenter", "dragover"].forEach(function (t) { on(drop, t, function (e) { e.preventDefault(); drop.classList.add("drag"); }); });
       ["dragleave", "drop"].forEach(function (t) { on(drop, t, function () { drop.classList.remove("drag"); }); });
@@ -538,7 +537,7 @@
       var img = await shrink(pend.file);
       var r = await call("prove", { bet_id: b.id, player: me(), image: img.data, media_type: img.type, note: pend.note || "" });
       URL.revokeObjectURL(pend.url); delete state.pending[b.id];
-      if (r.status === "passed") { toast("Passed. " + r.message, "good"); confetti(); }
+      if (r.status === "passed") { toast("Passed. " + r.message, "good"); }
       else toast(r.message, r.status === "held" ? "" : "error");
     } catch (e) { pend.judging = false; toast(e.message, "error"); }
     state.busy = false; await load();
@@ -625,7 +624,10 @@
     e.preventDefault();
     var goal = $("goal").value.trim();
     if (goal.length < 3) { toast("Write a goal (at least 3 characters).", "error"); $("goal").focus(); return; }
-    act({ action: "create", friend: $("friend").value, goal: goal, stake: Number($("stake").value), window_minutes: state.windowMin, code_word: $("code").value.trim(), must_show: $("mustShow").value.trim() }, $("createBtn"))
+    var useCode = state.proof === "code", must = $("mustShow").value.trim();
+    if (!useCode && must.length < 2) { toast("Say what the photo must show, or switch to a code word.", "error"); $("mustShow").focus(); return; }
+    act({ action: "create", friend: $("friend").value, goal: goal, stake: Number($("stake").value), window_minutes: state.windowMin, proof: state.proof,
+      code_word: useCode ? $("code").value.trim() : "", must_show: useCode ? "" : must }, $("createBtn"))
       .then(function (r) {
         $("createBtn").disabled = false;
         if (r) { $("goal").value = ""; $("code").value = ""; $("mustShow").value = ""; state.tab = "active"; renderBets(); summary(); $("bets").scrollIntoView({ behavior: "smooth" }); }
